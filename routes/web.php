@@ -32,6 +32,9 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 // Terapis / Nail Artist Portal Routes
 Route::get('/terapis/dashboard', [TerapisController::class, 'dashboard'])->name('terapis.dashboard');
 Route::get('/terapis/karya', [TerapisController::class, 'karya'])->name('terapis.karya');
+Route::post('/terapis/karya', [TerapisController::class, 'storeKarya'])->name('terapis.karya.store');
+Route::put('/terapis/karya/{service}', [TerapisController::class, 'updateKarya'])->name('terapis.karya.update');
+Route::delete('/terapis/karya/{service}', [TerapisController::class, 'destroyKarya'])->name('terapis.karya.destroy');
 Route::get('/terapis/cuti', [TerapisController::class, 'cuti'])->name('terapis.cuti');
 Route::post('/terapis/cuti', [TerapisController::class, 'storeCuti'])->name('terapis.cuti.store');
 

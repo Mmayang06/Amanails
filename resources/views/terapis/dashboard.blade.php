@@ -67,6 +67,24 @@
         </div>
 
         <!-- 3 Baris Kartu Metrik Terpisah Sesuai Desain Template -->
+        @if(session('success'))
+          <div class="alert alert-success alert-dismissible fade show mb-4" role="alert" style="background: #eef6ee; color: #1e7e34; border: 1px solid #c9ebd0; border-radius: var(--lq-radius); font-size: 0.9rem;">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+          </div>
+        @endif
+
+        @if($errors->any())
+          <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert" style="border-radius: var(--lq-radius); font-size: 0.88rem;">
+            <ul class="mb-0 ps-3">
+              @foreach($errors->all() as $err)
+                <li>{{ $err }}</li>
+              @endforeach
+            </ul>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+          </div>
+        @endif
+
         <div class="row g-3 mb-4">
           <div class="col-md-4">
             <div class="lq-appt-card text-center mb-0 p-4">
@@ -332,39 +350,43 @@
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
           </div>
           <div class="modal-body" style="padding: 1.8rem;">
-            <form id="formKarya" onsubmit="event.preventDefault(); submitKarya();">
+            <form id="formKarya" action="{{ route('terapis.karya.store') }}" method="POST" enctype="multipart/form-data">
+              @csrf
               <div class="lq-field mb-3">
                 <label for="judulKarya">Nama / Model Karya <span class="req">*</span></label>
-                <input type="text" class="lq-input" id="judulKarya" placeholder="Contoh: Aurora Chrome Glazed, Velvet Cat Eye..." required>
+                <input type="text" class="lq-input" id="judulKarya" name="name" placeholder="Contoh: Aurora Chrome Glazed, Velvet Cat Eye..." required>
               </div>
 
               <div class="row g-3 mb-3">
-                <div class="col-md-7">
+                <div class="col-md-6">
                   <div class="lq-field mb-0">
-                    <label for="kategoriKarya">Kategori Nail Art <span class="req">*</span></label>
-                    <select class="lq-select" id="kategoriKarya" required>
-                      <option value="">Pilih kategori nail art...</option>
-                      <option value="Hand-painted Nail Art">Nail Art Lukis Tangan (Hand-painted)</option>
-                      <option value="Chrome & Metallic">Chrome, Glazed & Metallic</option>
-                      <option value="Cat Eye & Velvet">Cat Eye & Velvet Finish</option>
-                      <option value="Gel Extension & BIAB">Gel Extension / BIAB Overlay</option>
-                      <option value="Classic & French">Classic French / Minimalist</option>
+                    <label for="kategoriKarya">Kategori Katalog <span class="req">*</span></label>
+                    <select class="lq-select" id="kategoriKarya" name="category" required>
+                      <option value="">Pilih kategori...</option>
+                      <option value="nail-art-custom" selected>Nail art custom</option>
+                      <option value="gel-polish">Gel Polish</option>
+                      <option value="nail-extension">Nail Extension</option>
                     </select>
                   </div>
                 </div>
-                <div class="col-md-5">
+                <div class="col-md-6">
                   <div class="lq-field mb-0">
-                    <label for="durasiKarya">Estimasi Pengerjaan <span class="req">*</span></label>
-                    <select class="lq-select" id="durasiKarya" required>
-                      <option value="45 Menit">45 Menit</option>
-                      <option value="60 Menit" selected>60 Menit</option>
-                      <option value="75 Menit">75 Menit</option>
-                      <option value="90 Menit">90 Menit</option>
-                      <option value="105 Menit">105 Menit</option>
-                      <option value="120 Menit">120 Menit (2 Jam)</option>
-                    </select>
+                    <label for="hargaKarya">Harga Layanan (Rp) <span class="req">*</span></label>
+                    <input type="number" class="lq-input" id="hargaKarya" name="price" value="150000" min="0" step="5000" required>
                   </div>
                 </div>
+              </div>
+
+              <div class="lq-field mb-3">
+                <label for="durasiKarya">Estimasi Pengerjaan <span class="req">*</span></label>
+                <select class="lq-select" id="durasiKarya" name="duration" required>
+                  <option value="45">45 Menit</option>
+                  <option value="60" selected>60 Menit</option>
+                  <option value="75">75 Menit</option>
+                  <option value="90">90 Menit</option>
+                  <option value="105">105 Menit</option>
+                  <option value="120">120 Menit (2 Jam)</option>
+                </select>
               </div>
 
               <!-- NAIL SHAPE SELECTOR (7 BENTUK KUKU) -->
@@ -384,7 +406,7 @@
 
               <div class="lq-field mb-3">
                 <label for="inputFotoKarya">Unggah Foto Karya <span class="req">*</span></label>
-                <input type="file" class="lq-input" id="inputFotoKarya" accept="image/*" onchange="previewKarya(event)" required>
+                <input type="file" class="lq-input" id="inputFotoKarya" name="image" accept="image/*" onchange="previewKarya(event)" required>
               </div>
 
               <!-- Preview Foto Unggahan -->
@@ -397,12 +419,12 @@
 
               <div class="lq-field mb-0">
                 <label for="deskripsiKarya">Catatan Bahan / Shade Warna (Opsional)</label>
-                <textarea class="lq-textarea" id="deskripsiKarya" placeholder="Catat nomor shade kutek, top coat, atau teknik yang digunakan..." style="min-height: 70px;"></textarea>
+                <textarea class="lq-textarea" id="deskripsiKarya" name="description" placeholder="Catat nomor shade kutek, top coat, atau teknik yang digunakan..." style="min-height: 70px;"></textarea>
               </div>
 
               <div class="d-flex justify-content-end gap-2 pt-3 mt-3" style="border-top: 1px solid var(--lq-line-soft);">
                 <button type="button" class="lq-btn lq-btn-outline lq-btn-sm" data-bs-dismiss="modal">Batal</button>
-                <button type="submit" class="lq-btn lq-btn-primary lq-btn-sm">Simpan ke Portofolio</button>
+                <button type="submit" class="lq-btn lq-btn-primary lq-btn-sm">Simpan ke Portofolio &amp; Katalog</button>
               </div>
             </form>
           </div>

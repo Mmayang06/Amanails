@@ -16,16 +16,19 @@ class Service extends Model
         'service_type',
         'price',
         'duration',
+        'nail_shape',
         'image',
         'uploaded_by',
         'uploader_role',
         'description',
+        'likes',
         'is_active',
     ];
 
     protected $casts = [
         'price' => 'integer',
         'duration' => 'integer',
+        'likes' => 'integer',
         'is_active' => 'boolean',
     ];
 

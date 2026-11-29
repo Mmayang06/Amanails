@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 class TerapisController extends Controller
 {
@@ -144,75 +145,19 @@ class TerapisController extends Controller
             ],
         ];
 
-        // Karya Unggulan Terapis (dengan bentuk kuku / Nail Shape & Estimasi Pengerjaan)
-        $karyaTerapis = [
-            [
-                'id' => 1,
-                'judul' => 'Pressed Florals',
-                'gaya' => 'Floral Art',
-                'nail_shape' => 'Almond',
-                'durasi' => '90 Menit',
-                'img' => asset('img/gallery-3.jpg'),
-                'suka' => 420,
-                'tanggal' => '18 Nov 2026',
-                'deskripsi' => 'Lukisan tangan bunga daisy dengan aksen foil emas di kuku bentuk Almond.',
-            ],
-            [
-                'id' => 2,
-                'judul' => 'Rose Gold Chrome',
-                'gaya' => 'Chrome Mirror',
-                'nail_shape' => 'Coffin',
-                'durasi' => '75 Menit',
-                'img' => asset('img/gallery-6.jpg'),
-                'suka' => 380,
-                'tanggal' => '15 Nov 2026',
-                'deskripsi' => 'Bubuk mirror chrome rose gold dengan base coat nude di kuku bentuk Coffin.',
-            ],
-            [
-                'id' => 3,
-                'judul' => 'Glazed Nude Shimmer',
-                'gaya' => 'Glazed Gel',
-                'nail_shape' => 'Oval',
-                'durasi' => '60 Menit',
-                'img' => asset('img/gallery-5.jpg'),
-                'suka' => 512,
-                'tanggal' => '12 Nov 2026',
-                'deskripsi' => 'Efek glazed donut shimmer lembut di atas kuku bentuk Oval alami.',
-            ],
-            [
-                'id' => 4,
-                'judul' => 'Modern French Tips',
-                'gaya' => 'Classic French',
-                'nail_shape' => 'Square',
-                'durasi' => '60 Menit',
-                'img' => asset('img/gallery-1.jpg'),
-                'suka' => 295,
-                'tanggal' => '08 Nov 2026',
-                'deskripsi' => 'Garis micro French putih bersih pada kuku bentuk Square yang rapi.',
-            ],
-            [
-                'id' => 5,
-                'judul' => 'Emerald Velvet Cat Eye',
-                'gaya' => 'Cat Eye',
-                'nail_shape' => 'Stiletto',
-                'durasi' => '90 Menit',
-                'img' => asset('img/gallery-7.jpg'),
-                'suka' => 340,
-                'tanggal' => '05 Nov 2026',
-                'deskripsi' => 'Efek magnetik velvet hijau zamrud dramatis pada bentuk kuku Stiletto tajam.',
-            ],
-            [
-                'id' => 6,
-                'judul' => 'Soft Blush Squoval',
-                'gaya' => 'Minimalist',
-                'nail_shape' => 'Squoval',
-                'durasi' => '45 Menit',
-                'img' => asset('img/gallery-2.jpg'),
-                'suka' => 260,
-                'tanggal' => '01 Nov 2026',
-                'deskripsi' => 'Warna blush natural 10-free pada bentuk kuku Squoval yang nyaman untuk harian.',
-            ],
-        ];
+        $artist = $this->resolveCurrentArtist();
+        $artistName = $artist?->name ?? 'Aurel';
+
+        // Karya Unggulan Terapis dari Database (sekaligus tampil di Katalog Buyer)
+        $karyaTerapis = Service::where('is_active', true)
+            ->where('service_type', 'catalog')
+            ->where('uploaded_by', $artistName)
+            ->orderByDesc('id')
+            ->take(6)
+            ->get()
+            ->map(fn (Service $service): array => $this->mapKaryaFromService($service))
+            ->values()
+            ->all();
 
         $todayDate = $today;
         $todayShort = Carbon::today()->format('d M');
@@ -222,115 +167,200 @@ class TerapisController extends Controller
     }
 
     /**
+     * Format data Service menjadi item portofolio terapis.
+     *
+     * @return array<string, mixed>
+     */
+    private function mapKaryaFromService(Service $service): array
+    {
+        return [
+            'id' => $service->id,
+            'judul' => $service->name,
+            'gaya' => $service->category_label,
+            'category' => $service->category,
+            'price' => $service->price,
+            'nail_shape' => $service->nail_shape ?: 'Almond',
+            'durasi' => $service->duration.' Menit',
+            'img' => $service->image_url,
+            'suka' => (int) ($service->likes ?? 0),
+            'tanggal' => $service->created_at?->format('d M Y') ?? date('d M Y'),
+            'deskripsi' => $service->description ?? 'Karya nail art studio Amanails.',
+        ];
+    }
+
+    /**
      * Halaman Khusus Lookbook Karya Terapis (Galeri Lengkap Hasil Nail Art).
      */
     public function karya()
     {
+        $artist = $this->resolveCurrentArtist();
+        $artistName = $artist?->name ?? 'Aurel';
+
         $terapis = [
-            'nama' => 'Mia Alvarez',
-            'role' => 'Nail Art Lead & Senior Technician',
-            'spesialisasi' => 'Freehand Florals, Chrome & Micro-Detailing',
+            'nama' => $artistName,
+            'role' => 'Nail Artist',
+            'spesialisasi' => $artist?->specialty ?? 'Freehand Florals, Chrome & Micro-Detailing',
             'rating' => '4.95',
             'total_ulasan' => 148,
             'status' => 'Tersedia',
             'meja_kerja' => 'Station 01',
         ];
 
-        $karyaTerapis = [
-            [
-                'id' => 1,
-                'judul' => 'Pressed Florals',
-                'gaya' => 'Floral Art',
-                'nail_shape' => 'Almond',
-                'durasi' => '90 Menit',
-                'img' => asset('img/gallery-3.jpg'),
-                'suka' => 420,
-                'tanggal' => '18 Nov 2026',
-                'deskripsi' => 'Lukisan tangan bunga daisy dengan aksen foil emas di kuku bentuk Almond.',
-            ],
-            [
-                'id' => 2,
-                'judul' => 'Rose Gold Chrome',
-                'gaya' => 'Chrome Mirror',
-                'nail_shape' => 'Coffin',
-                'durasi' => '75 Menit',
-                'img' => asset('img/gallery-6.jpg'),
-                'suka' => 380,
-                'tanggal' => '15 Nov 2026',
-                'deskripsi' => 'Bubuk mirror chrome rose gold dengan base coat nude di kuku bentuk Coffin.',
-            ],
-            [
-                'id' => 3,
-                'judul' => 'Glazed Nude Shimmer',
-                'gaya' => 'Glazed Gel',
-                'nail_shape' => 'Oval',
-                'durasi' => '60 Menit',
-                'img' => asset('img/gallery-5.jpg'),
-                'suka' => 512,
-                'tanggal' => '12 Nov 2026',
-                'deskripsi' => 'Efek glazed donut shimmer lembut di atas kuku bentuk Oval alami.',
-            ],
-            [
-                'id' => 4,
-                'judul' => 'Modern French Tips',
-                'gaya' => 'Classic French',
-                'nail_shape' => 'Square',
-                'durasi' => '60 Menit',
-                'img' => asset('img/gallery-1.jpg'),
-                'suka' => 295,
-                'tanggal' => '08 Nov 2026',
-                'deskripsi' => 'Garis micro French putih bersih pada kuku bentuk Square yang rapi.',
-            ],
-            [
-                'id' => 5,
-                'judul' => 'Emerald Velvet Cat Eye',
-                'gaya' => 'Cat Eye',
-                'nail_shape' => 'Stiletto',
-                'durasi' => '90 Menit',
-                'img' => asset('img/gallery-7.jpg'),
-                'suka' => 340,
-                'tanggal' => '05 Nov 2026',
-                'deskripsi' => 'Efek magnetik velvet hijau zamrud dramatis pada bentuk kuku Stiletto tajam.',
-            ],
-            [
-                'id' => 6,
-                'judul' => 'Soft Blush Squoval',
-                'gaya' => 'Minimalist',
-                'nail_shape' => 'Squoval',
-                'durasi' => '45 Menit',
-                'img' => asset('img/gallery-2.jpg'),
-                'suka' => 260,
-                'tanggal' => '01 Nov 2026',
-                'deskripsi' => 'Warna blush natural 10-free pada bentuk kuku Squoval yang nyaman untuk harian.',
-            ],
-            [
-                'id' => 7,
-                'judul' => 'Milky White Clean',
-                'gaya' => 'Minimalist',
-                'nail_shape' => 'Round',
-                'durasi' => '45 Menit',
-                'img' => asset('img/gallery-8.jpg'),
-                'suka' => 310,
-                'tanggal' => '28 Okt 2026',
-                'deskripsi' => 'Warna milky white semi-transparan yang bersih dan rapi untuk kuku pendek Round.',
-            ],
-            [
-                'id' => 8,
-                'judul' => 'Tortoiseshell & Gold Leaf',
-                'gaya' => 'Floral Art',
-                'nail_shape' => 'Almond',
-                'durasi' => '105 Menit',
-                'img' => asset('img/gallery-9.jpg'),
-                'suka' => 475,
-                'tanggal' => '24 Okt 2026',
-                'deskripsi' => 'Motif tempurung kura-kura amber dengan sentuhan serpihan emas 24k di kuku Almond.',
-            ],
-        ];
+        $karyaTerapis = Service::where('is_active', true)
+            ->where('service_type', 'catalog')
+            ->where('uploaded_by', $artistName)
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (Service $service): array => $this->mapKaryaFromService($service))
+            ->values()
+            ->all();
 
         // Daftar 7 Bentuk Kuku Resmi Sesuai Nail Shape Guide
         $nailShapes = ['Square', 'Squoval', 'Round', 'Oval', 'Almond', 'Coffin', 'Stiletto'];
 
         return view('terapis.karya', compact('terapis', 'karyaTerapis', 'nailShapes'));
+    }
+
+    /**
+     * Simpan karya custom terapis ke tabel services agar tampil di Katalog Buyer & Portofolio Terapis.
+     */
+    public function storeKarya(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'in:gel-polish,nail-art-custom,nail-extension'],
+            'price' => ['required', 'integer', 'min:0'],
+            'duration' => ['required', 'integer', 'min:15', 'max:600'],
+            'nail_shape' => ['required', 'in:Square,Squoval,Round,Oval,Almond,Coffin,Stiletto'],
+            'image' => ['required', 'image', 'max:5120'],
+            'description' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'name.required' => 'Nama / model karya wajib diisi.',
+            'category.required' => 'Kategori katalog wajib dipilih.',
+            'price.required' => 'Harga layanan wajib diisi.',
+            'duration.required' => 'Estimasi pengerjaan wajib dipilih.',
+            'nail_shape.required' => 'Bentuk kuku wajib dipilih.',
+            'image.required' => 'Foto karya wajib diunggah.',
+            'image.image' => 'File harus berupa gambar (JPG, PNG, WEBP).',
+        ]);
+
+        $artist = $this->resolveCurrentArtist();
+        $artistName = $artist?->name ?? 'Aurel';
+
+        $categoryLabelMap = [
+            'gel-polish' => 'Gel Polish',
+            'nail-art-custom' => 'Nail art custom',
+            'nail-extension' => 'Nail Extension',
+        ];
+
+        $imagePath = $request->file('image')->store('nails', 'public');
+
+        Service::create([
+            'name' => $validated['name'],
+            'category' => $validated['category'],
+            'category_label' => $categoryLabelMap[$validated['category']] ?? 'Nail art custom',
+            'service_type' => 'catalog',
+            'price' => (int) $validated['price'],
+            'duration' => (int) $validated['duration'],
+            'nail_shape' => $validated['nail_shape'],
+            'image' => $imagePath,
+            'uploaded_by' => $artistName,
+            'uploader_role' => 'Nail Artist ('.$artistName.')',
+            'description' => $validated['description'] ?: 'Karya custom nail art oleh '.$artistName.'.',
+            'likes' => 0,
+            'is_active' => true,
+        ]);
+
+        return redirect()
+            ->back()
+            ->with('success', 'Karya "'.$validated['name'].'" berhasil disimpan ke Portofolio Terapis & Katalog Buyer!');
+    }
+
+    /**
+     * Perbarui karya portofolio terapis di tabel services.
+     */
+    public function updateKarya(Request $request, Service $service): RedirectResponse
+    {
+        if ($service->service_type !== 'catalog') {
+            abort(404);
+        }
+
+        $user = Auth::user();
+        if ($user && $user->role === 'nail_artist' && $service->uploaded_by !== $user->name) {
+            abort(403, 'Anda tidak memiliki akses untuk mengubah karya ini.');
+        }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'in:gel-polish,nail-art-custom,nail-extension'],
+            'price' => ['required', 'integer', 'min:0'],
+            'duration' => ['required', 'integer', 'min:15', 'max:600'],
+            'nail_shape' => ['required', 'in:Square,Squoval,Round,Oval,Almond,Coffin,Stiletto'],
+            'image' => ['nullable', 'image', 'max:5120'],
+            'description' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'name.required' => 'Nama / model karya wajib diisi.',
+            'category.required' => 'Kategori katalog wajib dipilih.',
+            'price.required' => 'Harga layanan wajib diisi.',
+            'duration.required' => 'Estimasi pengerjaan wajib dipilih.',
+            'nail_shape.required' => 'Bentuk kuku wajib dipilih.',
+            'image.image' => 'File harus berupa gambar (JPG, PNG, WEBP).',
+        ]);
+
+        $categoryLabelMap = [
+            'gel-polish' => 'Gel Polish',
+            'nail-art-custom' => 'Nail art custom',
+            'nail-extension' => 'Nail Extension',
+        ];
+
+        $imagePath = $service->image;
+        if ($request->hasFile('image')) {
+            if ($imagePath && Storage::disk('public')->exists($imagePath)) {
+                Storage::disk('public')->delete($imagePath);
+            }
+            $imagePath = $request->file('image')->store('nails', 'public');
+        }
+
+        $service->update([
+            'name' => $validated['name'],
+            'category' => $validated['category'],
+            'category_label' => $categoryLabelMap[$validated['category']] ?? 'Nail art custom',
+            'price' => (int) $validated['price'],
+            'duration' => (int) $validated['duration'],
+            'nail_shape' => $validated['nail_shape'],
+            'image' => $imagePath,
+            'description' => $validated['description'] ?: $service->description,
+        ]);
+
+        return redirect()
+            ->back()
+            ->with('success', 'Karya "'.$validated['name'].'" berhasil diperbarui di Portofolio Terapis & Katalog Buyer!');
+    }
+
+    /**
+     * Hapus karya portofolio terapis dari tabel services.
+     */
+    public function destroyKarya(Service $service): RedirectResponse
+    {
+        if ($service->service_type !== 'catalog') {
+            abort(404);
+        }
+
+        $user = Auth::user();
+        if ($user && $user->role === 'nail_artist' && $service->uploaded_by !== $user->name) {
+            abort(403, 'Anda tidak memiliki akses untuk menghapus karya ini.');
+        }
+
+        $deletedName = $service->name;
+        if ($service->image && Storage::disk('public')->exists($service->image)) {
+            Storage::disk('public')->delete($service->image);
+        }
+
+        $service->delete();
+
+        return redirect()
+            ->back()
+            ->with('success', 'Karya "'.$deletedName.'" berhasil dihapus dari Portofolio Terapis & Katalog Buyer.');
     }
 
     /**
