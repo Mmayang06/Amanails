@@ -697,11 +697,29 @@
     <script src="{{ asset('js/vendor/bootstrap.bundle.min.js') }}"></script>
     <script>
       // Simulasi Interaksi Tanpa Database (Mock Actions)
-      function mulaiLayanan(id) {
+      async function mulaiLayanan(id) {
+        var found = jadwalList.find(function(it) { return it.id === id; });
+
+        // Persist status ke database
+        if (found && found.db_id) {
+          try {
+            var csrf = document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').getAttribute('content') : '';
+            await fetch('/appointments/' + found.db_id + '/start', {
+              method: 'PATCH',
+              headers: {
+                'X-CSRF-TOKEN': csrf,
+                'Accept': 'application/json'
+              }
+            });
+          } catch (e) {
+            // Lanjutkan update UI meski fetch gagal (offline)
+          }
+        }
+
         var card = document.getElementById('card-' + id);
         var badge = document.getElementById('badge-' + id);
         var action = document.getElementById('action-' + id);
-        
+
         if (card) card.setAttribute('data-status', 'sedangberlangsung');
         if (badge) {
           badge.style.background = 'var(--lq-gold)';
@@ -715,7 +733,6 @@
                              '<button type="button" class="lq-btn lq-btn-outline lq-btn-sm" onclick="bukaKasirPelunasan(\'' + id + '\')">Detail &amp; Kasir Pelunasan</button>';
         }
 
-        var found = jadwalList.find(function(it) { return it.id === id; });
         if (found) found.status = 'Sedang Berlangsung';
         
         var textEl = document.getElementById('modalMulaiLayananText');
