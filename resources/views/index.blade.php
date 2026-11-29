@@ -625,8 +625,7 @@
           <p class="text-center reveal" style="margin-top:2rem;color:var(--lq-mauve-soft);font-size:.9rem">Lebih menyukai tanpa langganan? Tanyakan kartu voucher 5x kunjungan kami &mdash; bayar 4 dapat 5 sesi.</p>
         </div>
       </section>
-
-      <!-- ===================== SHOP ===================== -->
+      
       <section class="lq-section lq-bg-cream" id="shop">
         <div class="container">
           <div class="row align-items-end lq-head">
