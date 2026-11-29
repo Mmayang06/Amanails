@@ -8,6 +8,7 @@
   <script>document.documentElement.classList.add('js')</script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>Dashboard Admin &mdash; Amanails Nail Bar</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -556,6 +557,7 @@
                     <th>Layanan</th>
                     <th>Nail Artist</th>
                     <th>Status</th>
+                    <th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="appointmentBody">
@@ -927,10 +929,32 @@
       appts.forEach(function(item, idx) {
         var badgeClass = 'adm-badge ';
         var s = (item.status || '').toLowerCase();
-        if (s === 'lunas' || s === 'disetujui' || s === 'selesai' || s === 'sedang berlangsung') badgeClass += 'lunas';
+        if (s === 'lunas' || s === 'disetujui' || s === 'terkonfirmasi' || s === 'selesai' || s === 'sedang berlangsung') badgeClass += 'lunas';
         else if (s === 'pending' || s === 'menunggu') badgeClass += 'pending';
         else if (s === 'batal' || s === 'ditolak' || s === 'dibatalkan') badgeClass += 'batal';
         else badgeClass += 'pending';
+
+        var cleanWa = String(item.telepon || '').replace(/[^0-9]/g, '');
+        if (cleanWa.startsWith('0')) cleanWa = '62' + cleanWa.substring(1);
+        var waText = 'Halo Kak ' + (item.pelanggan || '') + ', reservasi Anda di *Amanails Nail Bar* (' + (item.booking_code || '') + ') telah *DIKONFIRMASI*!%0A%0A' +
+          'Tanggal: ' + (item.tanggal_label || dateKey) + '%0A' +
+          'Jam: ' + (item.jam || '') + '%0A' +
+          'Layanan: ' + (item.layanan || '') + '%0A' +
+          'Nail Artist: ' + (item.artist || '') + '%0A%0A' +
+          'Kami tunggu kedatangannya di studio ya Kak!';
+        var waHref = cleanWa ? ('https://wa.me/' + cleanWa + '?text=' + encodeURIComponent(decodeURIComponent(waText))) : '#';
+
+        var actionHtml = '';
+        if ((s === 'pending' || s === 'menunggu') && item.dp_status !== 'verified' && item.id) {
+          actionHtml = '<div class="d-flex align-items-center gap-1 flex-wrap">' +
+            '<button type="button" class="lq-btn lq-btn-primary lq-btn-table" onclick="approveDashboardAppt(' + item.id + ', \'' + dateKey + '\', ' + idx + ')">Accept</button>' +
+            '<button type="button" class="lq-btn lq-btn-table lq-btn-table-danger" onclick="rejectDashboardAppt(' + item.id + ', \'' + dateKey + '\', ' + idx + ')">Tolak</button>' +
+            '</div>';
+        } else if (cleanWa && s !== 'batal' && s !== 'ditolak' && s !== 'dibatalkan') {
+          actionHtml = '<a href="' + waHref + '" target="_blank" rel="noopener" class="lq-btn lq-btn-table" style="background:#25D366; color:#fff; border-color:#20bd5a; text-decoration:none;">&#128172; Chat WA</a>';
+        } else {
+          actionHtml = '<span style="font-size:0.75rem; color:var(--lq-mauve);">-</span>';
+        }
 
         rowsHtml += '<tr>' +
           '<td>' + item.jam + '</td>' +
@@ -938,10 +962,52 @@
           '<td>' + item.layanan + '</td>' +
           '<td>' + item.artist + '</td>' +
           '<td><span class="' + badgeClass + '">' + item.status + '</span></td>' +
+          '<td>' + actionHtml + '</td>' +
           '</tr>';
       });
 
       tbody.innerHTML = rowsHtml;
+    }
+
+    async function approveDashboardAppt(id, dateKey, idx) {
+      var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+      try {
+        var res = await fetch('/admin/pembayaran/' + id + '/approve', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+          body: JSON.stringify({})
+        });
+        var data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Gagal approve.');
+        if (jadwalAppointmentBulan[dateKey] && jadwalAppointmentBulan[dateKey][idx]) {
+          jadwalAppointmentBulan[dateKey][idx].dp_status = data.dp_status;
+          jadwalAppointmentBulan[dateKey][idx].status = data.status;
+        }
+        renderSelectedDateDetails(dateKey);
+      } catch (e) {
+        alert(e.message || 'Gagal menyetujui reservasi.');
+      }
+    }
+
+    async function rejectDashboardAppt(id, dateKey, idx) {
+      if (!confirm('Tolak reservasi dan batalkan jadwal ini?')) return;
+      var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+      try {
+        var res = await fetch('/admin/pembayaran/' + id + '/reject', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+          body: JSON.stringify({ reason: 'Ditolak dari Dashboard Admin' })
+        });
+        var data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menolak.');
+        if (jadwalAppointmentBulan[dateKey] && jadwalAppointmentBulan[dateKey][idx]) {
+          jadwalAppointmentBulan[dateKey][idx].dp_status = data.dp_status;
+          jadwalAppointmentBulan[dateKey][idx].status = data.status;
+        }
+        renderSelectedDateDetails(dateKey);
+      } catch (e) {
+        alert(e.message || 'Gagal menolak reservasi.');
+      }
     }
 
     /* ══ FILTER APPOINTMENTS (BY STATUS KLIK KARTU STATS) ══ */

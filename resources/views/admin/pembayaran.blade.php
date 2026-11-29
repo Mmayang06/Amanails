@@ -550,6 +550,9 @@
                 <button type="button" id="btnRejectPayment" class="lq-btn lq-btn-table-danger flex-grow-1" style="border-radius: 30px; padding: 0.78rem 1.4rem !important;" onclick="submitPaymentDecision('reject')">
                   Tolak / Bukti Bodong
                 </button>
+                <a id="btnChatWaModal" href="#" target="_blank" rel="noopener" class="lq-btn lq-btn-sm w-100 text-center" style="display: none; background: #25D366; color: #fff; border: 1px solid #20bd5a; border-radius: 30px; padding: 0.65rem 1.2rem; font-weight: 600; text-decoration: none;">
+                  &#128172; Chat WhatsApp Konfirmasi ke Customer
+                </a>
               </div>
             </div>
 
@@ -610,6 +613,23 @@
 
     function formatRupiah(num) {
       return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+    }
+
+    function buildWaConfirmUrl(item) {
+      var cleanWa = String(item.telepon || '').replace(/[^0-9]/g, '');
+      if (cleanWa.startsWith('0')) cleanWa = '62' + cleanWa.substring(1);
+      if (!cleanWa) return '';
+
+      var text = 'Halo Kak ' + (item.pelanggan || '') + ', reservasi Anda di *Amanails Nail Bar* dengan kode *' + (item.booking_code || '') + '* telah *DIKONFIRMASI*!%0A%0A' +
+        '*Detail Jadwal:*%0A' +
+        '- Tanggal: ' + (item.tanggal || '') + '%0A' +
+        '- Jam: ' + (item.jam || '') + '%0A' +
+        '- Layanan: ' + (item.layanan || '') + '%0A' +
+        '- Nail Artist: ' + (item.artist || '') + '%0A' +
+        '- Status DP: Terverifikasi%0A%0A' +
+        'Kami tunggu kedatangannya di studio ya Kak!';
+
+      return 'https://wa.me/' + cleanWa + '?text=' + encodeURIComponent(decodeURIComponent(text));
     }
 
     function escapeHtml(str) {
@@ -693,6 +713,11 @@
         var btnClass = item.dp_status === 'pending' ? 'lq-btn lq-btn-primary lq-btn-table' : 'lq-btn lq-btn-outline lq-btn-table';
         var btnText = item.dp_status === 'pending' ? 'Periksa Bukti' : 'Detail & Cek';
 
+        var waUrl = item.dp_status === 'verified' ? buildWaConfirmUrl(item) : '';
+        var waBtnHtml = waUrl
+          ? ' <a href="' + waUrl + '" target="_blank" rel="noopener" onclick="event.stopPropagation();" class="lq-btn lq-btn-table" style="background: #25D366; color: #fff; border-color: #20bd5a; text-decoration: none;" title="Chat WA Konfirmasi">&#128172; Chat WA</a>'
+          : '';
+
         html += '<tr onclick="openPaymentModal(' + item.id + ')">' +
           '<td>' +
             '<div style="font-weight: 600; color: var(--lq-ink);">' + escapeHtml(item.booking_code) + '</div>' +
@@ -710,7 +735,10 @@
           '<td>' + proofHtml + '</td>' +
           '<td><span class="' + badge.cls + '">' + badge.label + '</span></td>' +
           '<td>' +
-            '<button type="button" class="' + btnClass + '" onclick="event.stopPropagation(); openPaymentModal(' + item.id + ')">' + btnText + '</button>' +
+            '<div class="d-flex align-items-center gap-1 flex-wrap">' +
+              '<button type="button" class="' + btnClass + '" onclick="event.stopPropagation(); openPaymentModal(' + item.id + ')">' + btnText + '</button>' +
+              waBtnHtml +
+            '</div>' +
           '</td>' +
           '</tr>';
       });
@@ -780,6 +808,18 @@
         fullLinkEl.style.display = 'none';
       }
 
+      // Tombol Chat WA Konfirmasi di modal jika sudah verified
+      var waModalBtn = document.getElementById('btnChatWaModal');
+      if (waModalBtn) {
+        var waModalUrl = item.dp_status === 'verified' ? buildWaConfirmUrl(item) : '';
+        if (waModalUrl) {
+          waModalBtn.href = waModalUrl;
+          waModalBtn.style.display = 'block';
+        } else {
+          waModalBtn.style.display = 'none';
+        }
+      }
+
       var modalEl = document.getElementById('modalDetailPembayaran');
       var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
       modal.show();
@@ -790,17 +830,21 @@
       if (input) input.value = text;
     }
 
-    function showToast(message, isError) {
+    function showToast(message, isError, waUrl) {
       var toast = document.getElementById('paymentToast');
       if (!toast) return;
       toast.style.display = 'block';
       toast.style.background = isError ? '#fdf2f2' : '#eef6ee';
       toast.style.color = isError ? '#a82323' : '#2e6930';
       toast.style.border = isError ? '1px solid #f9d4d4' : '1px solid #d4ebd4';
-      toast.textContent = message;
+      var html = '<span>' + escapeHtml(message) + '</span>';
+      if (waUrl) {
+        html += ' <a href="' + waUrl + '" target="_blank" rel="noopener" class="ms-2 badge text-decoration-none" style="background: #25D366; color: #fff; padding: 0.45rem 0.75rem; font-size: 0.76rem;">&#128172; Chat WA Konfirmasi ke Customer &rarr;</a>';
+      }
+      toast.innerHTML = html;
       setTimeout(function () {
         toast.style.display = 'none';
-      }, 4500);
+      }, 9000);
     }
 
     async function submitPaymentDecision(action) {
@@ -846,11 +890,24 @@
         updateStatsUI();
         renderPaymentTable();
 
-        var modalEl = document.getElementById('modalDetailPembayaran');
+        // Tombol Chat WA Konfirmasi di modal jika sudah verified
+      var waModalBtn = document.getElementById('btnChatWaModal');
+      if (waModalBtn) {
+        var waModalUrl = item.dp_status === 'verified' ? buildWaConfirmUrl(item) : '';
+        if (waModalUrl) {
+          waModalBtn.href = waModalUrl;
+          waModalBtn.style.display = 'block';
+        } else {
+          waModalBtn.style.display = 'none';
+        }
+      }
+
+      var modalEl = document.getElementById('modalDetailPembayaran');
         var modal = bootstrap.Modal.getInstance(modalEl);
         if (modal) modal.hide();
 
-        showToast(result.message, action === 'reject');
+        var waUrlAfterApprove = (action === 'approve' && item) ? buildWaConfirmUrl(item) : '';
+        showToast(result.message, action === 'reject', waUrlAfterApprove);
       } catch (err) {
         alert(err.message || 'Terjadi kesalahan saat menyimpan verifikasi.');
       } finally {

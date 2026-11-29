@@ -14,6 +14,8 @@ Route::get('/jadwal/availability', [BuyerController::class, 'availability'])->na
 Route::get('/booking', [BuyerController::class, 'jadwal'])->name('booking');
 Route::post('/booking', [BuyerController::class, 'storeBooking'])->name('booking.store');
 Route::get('/bantuan', [BuyerController::class, 'bantuan'])->name('bantuan');
+Route::get('/profile', [BuyerController::class, 'profile'])->middleware('auth')->name('buyer.profile');
+Route::patch('/profile', [BuyerController::class, 'updateProfile'])->middleware('auth')->name('buyer.profile.update');
 
 // Halaman Template Asli (Menu Lengkap & Showcase)
 Route::get('/services', function () {

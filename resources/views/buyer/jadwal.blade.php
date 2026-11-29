@@ -494,7 +494,7 @@
 
         <div class="lq-nav-cta d-flex align-items-center gap-2">
           @auth
-            <span class="lq-nav-desktop me-2" style="font-size: 0.82rem; color: var(--lq-mauve);">Halo, <strong>{{ Auth::user()->name }}</strong></span>
+            <a href="{{ route('buyer.profile') }}" class="lq-nav-desktop me-2 text-decoration-none" style="font-size: 0.82rem; color: var(--lq-mauve);" title="Lihat Profil &amp; Riwayat Appointment">Halo, <strong style="color: var(--lq-rose-deep); text-decoration: underline;">{{ Auth::user()->name }}</strong></a>
             <form action="{{ route('logout') }}" method="POST" class="d-inline">
               @csrf
               <button type="submit" class="lq-btn lq-btn-outline lq-btn-sm lq-nav-desktop">Keluar</button>
@@ -638,7 +638,12 @@
                     </p>
 
                     @foreach($manicureServices as $index => $mani)
-                      <label class="lq-service-card-select {{ $index === 0 ? 'is-selected' : '' }}" for="mani-{{ $mani->id }}">
+                      @php
+                        $isManiChecked = isset($rebookData['manicure_id']) && $rebookData['manicure_id']
+                          ? ((int) $rebookData['manicure_id'] === (int) $mani->id)
+                          : ($index === 0);
+                      @endphp
+                      <label class="lq-service-card-select {{ $isManiChecked ? 'is-selected' : '' }}" for="mani-{{ $mani->id }}">
                         <div class="d-flex align-items-center gap-2">
                           <input type="radio" 
                                  name="manicure_service" 
@@ -647,7 +652,7 @@
                                  data-name="{{ $mani->name }}"
                                  data-price="{{ $mani->price }}"
                                  data-duration="{{ $mani->duration }}"
-                                 {{ $index === 0 ? 'checked' : '' }}>
+                                 {{ $isManiChecked ? 'checked' : '' }}>
                           <div>
                             <div style="font-weight:600; font-size:0.88rem; color:var(--lq-plum);">{{ $mani->name }}</div>
                             <small style="font-size:0.75rem; color:var(--lq-mauve);">{{ $mani->description }} ({{ $mani->duration }} Menit)</small>
@@ -752,7 +757,12 @@
                     </p>
 
                     @foreach($removeServices as $index => $rem)
-                      <label class="lq-service-card-select {{ $index === 0 ? 'is-selected' : '' }}" for="rem-{{ $rem->id }}">
+                      @php
+                        $isRemChecked = isset($rebookData['remove_id']) && $rebookData['remove_id']
+                          ? ((int) $rebookData['remove_id'] === (int) $rem->id)
+                          : ($index === 0);
+                      @endphp
+                      <label class="lq-service-card-select {{ $isRemChecked ? 'is-selected' : '' }}" for="rem-{{ $rem->id }}">
                         <div class="d-flex align-items-center gap-2">
                           <input type="radio" 
                                  name="remove_service" 
@@ -761,7 +771,7 @@
                                  data-name="{{ $rem->name }}"
                                  data-price="{{ $rem->price }}"
                                  data-duration="{{ $rem->duration }}"
-                                 {{ $index === 0 ? 'checked' : '' }}>
+                                 {{ $isRemChecked ? 'checked' : '' }}>
                           <div>
                             <div style="font-weight:600; font-size:0.88rem; color:var(--lq-plum);">{{ $rem->name }}</div>
                             <small style="font-size:0.75rem; color:var(--lq-mauve);">{{ $rem->description }} ({{ $rem->duration }} Menit)</small>
@@ -859,14 +869,24 @@
                   </div>
 
                   <!-- ================= 7. DATA DIRI PEMESAN ================= -->
+                  @auth
+                    <div class="mb-2 p-2 px-3 rounded" style="background: #eef6ee; border: 1px solid #d4ebd4; font-size: 0.78rem; color: #2e6930;">
+                      ✓ Login sebagai <strong>{{ Auth::user()->name }}</strong> &mdash; Data diambil dari profil Anda &amp; reservasi tercatat di <a href="{{ route('buyer.profile') }}" style="color:#1e4d20; font-weight:600; text-decoration:underline;">Riwayat Akun</a>.
+                    </div>
+                  @else
+                    <div class="mb-2 p-2 px-3 rounded" style="background: #faf5f3; border: 1px solid var(--lq-line-soft); font-size: 0.78rem; color: var(--lq-mauve);">
+                      Booking sebagai <strong>Tamu (Tanpa Login)</strong> &mdash; Silakan isi manual. Riwayat pribadi &amp; fitur rebooking hanya tersedia untuk akun terdaftar (<a href="{{ route('login') }}" style="color: var(--lq-rose-deep); font-weight: 600;">Masuk &rarr;</a>).
+                    </div>
+                  @endauth
+
                   <div class="lq-field-row mb-2">
                     <div class="lq-field">
                       <label for="bk-name">Nama Lengkap <span class="req">*</span></label>
-                      <input class="lq-input" type="text" id="bk-name" name="name" value="{{ Auth::check() ? Auth::user()->name : 'Amanda' }}" placeholder="Nama Anda">
+                      <input class="lq-input" type="text" id="bk-name" name="name" value="{{ Auth::check() ? Auth::user()->name : '' }}" placeholder="Masukkan nama lengkap Anda" required>
                     </div>
                     <div class="lq-field">
                       <label for="bk-phone">Nomor HP / WhatsApp <span class="req">*</span></label>
-                      <input class="lq-input" type="tel" id="bk-phone" name="phone" value="{{ Auth::check() && Auth::user()->phone ? Auth::user()->phone : '0812-9876-5432' }}" placeholder="08xxxxxxxxxx">
+                      <input class="lq-input" type="tel" id="bk-phone" name="phone" value="{{ Auth::check() ? (Auth::user()->phone ?? '') : '' }}" placeholder="Contoh: 0812xxxxxxxx" required>
                     </div>
                   </div>
 

@@ -33,11 +33,14 @@ class AdminController extends Controller
             $appointmentsByDate[$dateKey][] = [
                 'id' => $appt->id,
                 'booking_code' => $appt->booking_code,
+                'tanggal_label' => $appt->appointment_date->format('d M Y'),
                 'jam' => $appt->time_slot,
                 'pelanggan' => $appt->client_name,
+                'telepon' => $appt->client_phone,
                 'layanan' => $layananNames !== '' ? $layananNames : 'Perawatan Studio',
                 'artist' => $appt->artist?->name ?? 'Aurel',
                 'status' => $appt->status,
+                'dp_status' => $appt->dp_status,
                 'dp_amount' => $appt->dp_amount,
                 'final_total' => $appt->final_total,
                 'final_payment_status' => $appt->final_payment_status,
@@ -138,8 +141,8 @@ class AdminController extends Controller
     public function approvePembayaran(Appointment $appointment): JsonResponse
     {
         $appointment->dp_status = 'verified';
-        if ($appointment->status === 'Dibatalkan') {
-            $appointment->status = 'Menunggu';
+        if (in_array($appointment->status, ['Menunggu', 'Dibatalkan'], true)) {
+            $appointment->status = 'Terkonfirmasi';
         }
         $appointment->save();
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Appointment;
+use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -189,5 +190,46 @@ class ExampleTest extends TestCase
         $response->assertSee('Keluar');
         $response->assertDontSee('21 Nov');
         $response->assertDontSee('Angelina');
+    }
+
+    public function test_logged_in_buyer_can_view_profile_history_rebook_and_admin_can_approve_with_wa(): void
+    {
+        $buyer = User::where('email', 'amanda@gmail.com')->firstOrFail();
+
+        // Guest di /jadwal tidak di-prefill nama/telepon
+        $this->get('/jadwal')
+            ->assertStatus(200)
+            ->assertSee('Tamu (Tanpa Login)');
+
+        // Buyer login di /jadwal menarik nama & nomor telepon dari profil
+        $this->actingAs($buyer)
+            ->get('/jadwal')
+            ->assertStatus(200)
+            ->assertSee('Login sebagai')
+            ->assertSee($buyer->name)
+            ->assertSee($buyer->phone);
+
+        // Buyer membuka /profile melihat riwayat & tombol rebooking
+        $this->actingAs($buyer)
+            ->get('/profile')
+            ->assertStatus(200)
+            ->assertSee('Riwayat Appointment Saya')
+            ->assertSee('APT-000')
+            ->assertSee('Rebooking Layanan Ini');
+
+        // Rebooking dari APT-000 pre-select layanan di /jadwal
+        $this->actingAs($buyer)
+            ->get('/jadwal?rebook=APT-000')
+            ->assertStatus(200);
+
+        // Admin approve pembayaran mengubah dp_status menjadi verified & status Terkonfirmasi
+        $appt = Appointment::where('booking_code', 'APT-002')->firstOrFail();
+        $this->patchJson('/admin/pembayaran/'.$appt->id.'/approve')
+            ->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'dp_status' => 'verified',
+                'status' => 'Terkonfirmasi',
+            ]);
     }
 }

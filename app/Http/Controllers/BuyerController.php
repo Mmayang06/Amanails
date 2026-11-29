@@ -8,6 +8,7 @@ use App\Models\Service;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +72,35 @@ class BuyerController extends Controller
 
         $selectedServicesRaw = $request->query('services', '3');
         $selectedServiceIds = array_filter(explode(',', (string) $selectedServicesRaw));
+
+        $rebookData = null;
+        $rebookCode = $request->query('rebook');
+        if ($rebookCode && Auth::check()) {
+            $prevAppt = Appointment::with('items')
+                ->where('booking_code', $rebookCode)
+                ->where('user_id', Auth::id())
+                ->first();
+
+            if ($prevAppt) {
+                $manicureItem = $prevAppt->items->firstWhere('item_type', 'manicure');
+                $nailArtItem = $prevAppt->items->firstWhere('item_type', 'nail_art');
+                $removeItem = $prevAppt->items->firstWhere('item_type', 'remove');
+
+                $rebookData = [
+                    'booking_code' => $prevAppt->booking_code,
+                    'manicure_id' => $manicureItem?->service_id,
+                    'nail_art_id' => $nailArtItem?->service_id,
+                    'remove_id' => $removeItem?->service_id,
+                    'design_type' => $prevAppt->design_type ?? 'catalog',
+                    'custom_design_note' => $prevAppt->custom_design_note,
+                    'guests' => $prevAppt->guests ?? 1,
+                ];
+
+                if ($nailArtItem?->service_id) {
+                    $selectedServiceIds = [(string) $nailArtItem->service_id];
+                }
+            }
+        }
 
         $primaryServiceId = ! empty($selectedServiceIds) ? (int) $selectedServiceIds[0] : 3;
         $primaryService = $allServices->firstWhere('id', $primaryServiceId) ?? $allServices->first();
@@ -139,7 +169,8 @@ class BuyerController extends Controller
             'bookedSlotsByDate',
             'fullyBookedDates',
             'studioSlots',
-            'today'
+            'today',
+            'rebookData'
         ));
     }
 
@@ -322,6 +353,11 @@ class BuyerController extends Controller
             return $appointment;
         });
 
+        // Jika user sedang login & belum punya nomor telepon di profilnya, simpan otomatis
+        if (Auth::check() && empty(Auth::user()->phone)) {
+            Auth::user()->update(['phone' => $validated['client_phone']]);
+        }
+
         return response()->json([
             'success' => true,
             'booking_code' => $appointment->booking_code,
@@ -331,6 +367,42 @@ class BuyerController extends Controller
             'artist_name' => $assignedArtist?->name ?? 'Aurel',
             'message' => 'Reservasi berhasil disimpan ke database! Kode Booking: '.$appointment->booking_code,
         ], 201);
+    }
+
+    /**
+     * Halaman Profil Buyer, History Appointment & Fitur Rebooking.
+     */
+    public function profile(): View
+    {
+        $user = Auth::user();
+        $appointments = Appointment::with(['items', 'artist'])
+            ->where('user_id', $user->id)
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return view('buyer.profile', compact('user', 'appointments'));
+    }
+
+    /**
+     * Perbarui data profil buyer (nama dan nomor WhatsApp).
+     */
+    public function updateProfile(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'phone' => ['required', 'string', 'max:50'],
+        ], [
+            'name.required' => 'Nama lengkap wajib diisi.',
+            'phone.required' => 'Nomor HP / WhatsApp wajib diisi.',
+        ]);
+
+        Auth::user()->update([
+            'name' => $validated['name'],
+            'phone' => $validated['phone'],
+        ]);
+
+        return back()->with('success', 'Profil Anda berhasil diperbarui.');
     }
 
     /**

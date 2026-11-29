@@ -36,7 +36,7 @@
 
         <div class="lq-nav-cta d-flex align-items-center gap-2">
           @auth
-            <span class="lq-nav-desktop me-2" style="font-size: 0.82rem; color: var(--lq-mauve);">Halo, <strong>{{ Auth::user()->name }}</strong></span>
+            <a href="{{ route('buyer.profile') }}" class="lq-nav-desktop me-2 text-decoration-none" style="font-size: 0.82rem; color: var(--lq-mauve);" title="Lihat Profil &amp; Riwayat Appointment">Halo, <strong style="color: var(--lq-rose-deep); text-decoration: underline;">{{ Auth::user()->name }}</strong></a>
             <form action="{{ route('logout') }}" method="POST" class="d-inline">
               @csrf
               <button type="submit" class="lq-btn lq-btn-outline lq-btn-sm lq-nav-desktop">Keluar</button>
