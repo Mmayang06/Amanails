@@ -489,6 +489,9 @@
             <li><a href="{{ url('/jadwal') }}" class="is-active">Booking</a></li>
             <li><a href="{{ url('/services') }}">Menu Lengkap</a></li>
             <li><a href="{{ url('/bantuan') }}">Bantuan</a></li>
+            @auth
+              <li><a href="{{ route('buyer.profile') }}">Profil</a></li>
+            @endauth
           </ul>
         </nav>
 
@@ -517,6 +520,9 @@
         <li><a href="{{ url('/jadwal') }}" class="is-active">Booking &amp; Jadwal</a></li>
         <li><a href="{{ url('/services') }}">Menu Lengkap</a></li>
         <li><a href="{{ url('/bantuan') }}">Bantuan</a></li>
+        @auth
+          <li><a href="{{ route('buyer.profile') }}">Profil &amp; Riwayat</a></li>
+        @endauth
       </ul>
       <a class="lq-btn lq-btn-outline lq-btn-block mt-3" href="{{ url('/katalog') }}">&larr; Ubah Layanan</a>
     </div>
@@ -1568,8 +1574,11 @@
           });
         }
 
+        let selectedArtistId = null;
+
         function updateAssignedArtist(artistName) {
           const artist = rosterData[artistName] || rosterData['Aurel'];
+          selectedArtistId = artist ? artist.id : null;
           artistNameDisplay.textContent = artist.name;
           artistRoleDisplay.textContent = `${artist.role} • ${artist.specialty}`;
           artistAvatar.src = artist.avatar;
@@ -1714,6 +1723,7 @@
           formData.append('appointment_date', selectedDateStr);
           formData.append('time_slot', selectedTimeStr);
           formData.append('guests', currentGuests);
+          if (selectedArtistId) formData.append('artist_id', selectedArtistId);
           if (currentMani.id) formData.append('manicure_id', currentMani.id);
           formData.append('design_type', currentArt.type);
           if (currentArt.type === 'catalog' && currentArt.id) {

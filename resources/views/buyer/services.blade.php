@@ -31,6 +31,9 @@
             <li><a href="{{ url('/jadwal') }}">Booking</a></li>
             <li><a href="{{ url('/services') }}" class="is-active">Menu Lengkap</a></li>
             <li><a href="{{ url('/bantuan') }}">Bantuan</a></li>
+            @auth
+              <li><a href="{{ route('buyer.profile') }}">Profil</a></li>
+            @endauth
           </ul>
         </nav>
 

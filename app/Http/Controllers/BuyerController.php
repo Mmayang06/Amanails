@@ -220,6 +220,7 @@ class BuyerController extends Controller
             'appointment_date' => ['required', 'date'],
             'time_slot' => ['required', 'string', 'max:50'],
             'guests' => ['required', 'integer', 'min:1', 'max:4'],
+            'artist_id' => ['nullable', 'integer', 'exists:users,id'],
             'manicure_id' => ['nullable', 'integer', 'exists:services,id'],
             'design_type' => ['required', 'in:catalog,custom'],
             'nail_art_id' => ['nullable', 'integer', 'exists:services,id'],
@@ -241,23 +242,36 @@ class BuyerController extends Controller
             $dpProofPath = $request->file('dp_payment_proof')->store('payment-proofs', 'public');
         }
 
-        // Tentukan Nail Artist yang bertugas
+        // Tentukan Nail Artist yang bertugas (prioritaskan artist yang sudah ditampilkan ke buyer di jadwal)
         $nailArtists = User::where('role', 'nail_artist')->get();
-        $assignedArtist = $nailArtists->first();
+        $assignedArtist = null;
 
-        if ($validated['design_type'] === 'custom') {
-            // Randomly assign nail artist untuk request desain sendiri
-            if ($nailArtists->isNotEmpty()) {
-                $assignedArtist = $nailArtists->random();
+        if (! empty($validated['artist_id'])) {
+            $requestedArtist = User::where('id', $validated['artist_id'])
+                ->where('role', 'nail_artist')
+                ->first();
+            if ($requestedArtist) {
+                $assignedArtist = $requestedArtist;
             }
-        } elseif (! empty($validated['nail_art_id'])) {
-            $catalogService = Service::find($validated['nail_art_id']);
-            if ($catalogService) {
-                $creatorUser = User::where('name', $catalogService->uploaded_by)->first();
-                if ($creatorUser && $creatorUser->role === 'nail_artist') {
-                    $assignedArtist = $creatorUser;
-                } elseif ($nailArtists->isNotEmpty()) {
+        }
+
+        if (! $assignedArtist) {
+            $assignedArtist = $nailArtists->first();
+
+            if ($validated['design_type'] === 'custom') {
+                // Randomly assign nail artist untuk request desain sendiri
+                if ($nailArtists->isNotEmpty()) {
                     $assignedArtist = $nailArtists->random();
+                }
+            } elseif (! empty($validated['nail_art_id'])) {
+                $catalogService = Service::find($validated['nail_art_id']);
+                if ($catalogService) {
+                    $creatorUser = User::where('name', $catalogService->uploaded_by)->first();
+                    if ($creatorUser && $creatorUser->role === 'nail_artist') {
+                        $assignedArtist = $creatorUser;
+                    } elseif ($nailArtists->isNotEmpty()) {
+                        $assignedArtist = $nailArtists->random();
+                    }
                 }
             }
         }

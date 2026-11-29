@@ -31,10 +31,22 @@
             <li><a href="{{ url('/jadwal') }}">Booking</a></li>
             <li><a href="{{ url('/services') }}">Menu Lengkap</a></li>
             <li><a href="{{ url('/bantuan') }}" class="is-active">Bantuan</a></li>
+            @auth
+              <li><a href="{{ route('buyer.profile') }}">Profil</a></li>
+            @endauth
           </ul>
         </nav>
 
         <div class="lq-nav-cta d-flex align-items-center gap-2">
+          @auth
+            <span class="lq-nav-desktop me-2" style="font-size: 0.82rem; color: var(--lq-mauve);">Halo, <strong>{{ Auth::user()->name }}</strong></span>
+            <form action="{{ route('logout') }}" method="POST" class="d-inline">
+              @csrf
+              <button type="submit" class="lq-btn lq-btn-outline lq-btn-sm lq-nav-desktop">Keluar</button>
+            </form>
+          @else
+            <a class="lq-btn lq-btn-outline lq-btn-sm lq-nav-desktop" href="{{ route('login') }}">Masuk</a>
+          @endauth
           <a class="lq-btn lq-btn-primary lq-btn-sm lq-nav-desktop" href="{{ url('/jadwal') }}">Booking Sekarang</a>
           <button class="lq-nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Buka menu navigasi">
             <span></span><span></span><span></span>

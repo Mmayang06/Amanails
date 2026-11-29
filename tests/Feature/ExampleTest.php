@@ -231,5 +231,23 @@ class ExampleTest extends TestCase
                 'dp_status' => 'verified',
                 'status' => 'Terkonfirmasi',
             ]);
+
+        // Booking dengan artist_id Sela harus menyimpan artist Sela (sama sebelum & sesudah booking)
+        $sela = User::where('email', 'sela@amanails.com')->firstOrFail();
+        $this->postJson('/booking', [
+            'client_name' => 'Tamu Uji',
+            'client_phone' => '0812-0000-2222',
+            'appointment_date' => now()->addDays(6)->toDateString(),
+            'time_slot' => '10:15 - 11:30 WIB',
+            'guests' => 1,
+            'artist_id' => $sela->id,
+            'manicure_id' => 10,
+            'design_type' => 'catalog',
+            'nail_art_id' => 3, // uploader Aurel, tapi slot/UI sudah assign Sela
+            'dp_payment_method' => 'qris',
+        ])->assertStatus(201)->assertJson([
+            'success' => true,
+            'artist_name' => 'Sela',
+        ]);
     }
 }

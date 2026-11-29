@@ -61,6 +61,9 @@
             <li><a href="{{ url('/jadwal') }}">Booking</a></li>
             <li><a href="{{ url('/services') }}">Menu Lengkap</a></li>
             <li><a href="{{ url('/bantuan') }}">Bantuan</a></li>
+            @auth
+              <li><a href="{{ route('buyer.profile') }}">Profil</a></li>
+            @endauth
           </ul>
         </nav>
 
@@ -90,7 +93,7 @@
         <li><a href="{{ url('/services') }}">Menu Lengkap</a></li>
         <li><a href="{{ url('/bantuan') }}">Bantuan</a></li>
         @auth
-          <li><span style="display:block; padding: 0.5rem 0; color: var(--lq-rose); font-size: 0.9rem;">Masuk sebagai <strong>{{ Auth::user()->name }}</strong></span></li>
+          <li><a href="{{ route('buyer.profile') }}">Profil &amp; Riwayat ({{ Auth::user()->name }})</a></li>
         @else
           <li><a href="{{ route('login') }}">Masuk</a></li>
           <li><a href="{{ route('register') }}">Daftar Akun Baru</a></li>
