@@ -117,36 +117,12 @@ class TerapisController extends Controller
             'estimasi_komisi_mingguan' => 'Rp '.number_format((int) $allAppointments->sum('final_total'), 0, ',', '.'),
         ];
 
-        // Data Kuota & Riwayat Pengajuan Cuti Terapis (Jatah Cuti 8 Hari Sebulan)
-        $dataCuti = [
-            'kuota_bulanan' => 8,
-            'cuti_terpakai' => 2,
-            'sisa_cuti' => 6,
-            'periode' => 'Bulan Ini ('.date('F Y').')',
-            'riwayat' => [
-                [
-                    'id' => 'CUTI-02',
-                    'tipe' => 'Cuti Bulanan',
-                    'tanggal' => '10 Nov 2026',
-                    'durasi' => '1 Hari',
-                    'alasan' => 'Keperluan keluarga mendesak.',
-                    'status' => 'Selesai',
-                    'tanggal_pengajuan' => '08 Nov 2026',
-                ],
-                [
-                    'id' => 'CUTI-01',
-                    'tipe' => 'Izin Sakit',
-                    'tanggal' => '02 Nov 2026',
-                    'durasi' => '1 Hari',
-                    'alasan' => 'Istirahat flu dan demam (surat dokter terlampir).',
-                    'status' => 'Selesai',
-                    'tanggal_pengajuan' => '02 Nov 2026',
-                ],
-            ],
-        ];
-
         $artist = $this->resolveCurrentArtist();
         $artistName = $artist?->name ?? 'Aurel';
+
+        // Data Kuota & Riwayat Pengajuan Cuti Terapis dari Database
+        $dataCuti = $this->buildDataCuti($artist, $artistName);
+        $cutiByDate = LeaveRequest::approvedLeavesByDate(null, $artist);
 
         // Karya Unggulan Terapis dari Database (sekaligus tampil di Katalog Buyer)
         $karyaTerapis = Service::where('is_active', true)
@@ -163,7 +139,7 @@ class TerapisController extends Controller
         $todayShort = Carbon::today()->format('d M');
         $todayFullShort = Carbon::today()->format('d M Y');
 
-        return view('terapis.dashboard', compact('terapis', 'statistik', 'jadwalHariIni', 'dataCuti', 'karyaTerapis', 'jadwalSatuBulan', 'addonServices', 'todayDate', 'todayShort', 'todayFullShort'));
+        return view('terapis.dashboard', compact('terapis', 'statistik', 'jadwalHariIni', 'dataCuti', 'cutiByDate', 'karyaTerapis', 'jadwalSatuBulan', 'addonServices', 'todayDate', 'todayShort', 'todayFullShort'));
     }
 
     /**
@@ -377,19 +353,12 @@ class TerapisController extends Controller
     }
 
     /**
-     * Halaman Khusus Pengajuan & Manajemen Cuti Terapis.
+     * Susun data kuota dan riwayat pengajuan cuti terapis dari database.
+     *
+     * @return array<string, mixed>
      */
-    public function cuti()
+    private function buildDataCuti(?User $artist, string $artistName): array
     {
-        $artist = $this->resolveCurrentArtist();
-        $artistName = $artist?->name ?? 'Aurel';
-
-        $terapis = [
-            'nama' => $artistName,
-            'role' => 'Nail Artist',
-            'meja_kerja' => 'Station 01',
-        ];
-
         $leaveQuery = LeaveRequest::query()
             ->when($artist, function ($q) use ($artist) {
                 $q->where(function ($sub) use ($artist) {
@@ -427,13 +396,30 @@ class TerapisController extends Controller
             ];
         })->values()->all();
 
-        $dataCuti = [
+        return [
             'kuota_bulanan' => $kuotaBulanan,
             'cuti_terpakai' => $cutiTerpakai,
             'sisa_cuti' => $sisaCuti,
             'periode' => 'Bulan Ini ('.date('F Y').')',
             'riwayat' => $riwayat,
         ];
+    }
+
+    /**
+     * Halaman Khusus Pengajuan & Manajemen Cuti Terapis.
+     */
+    public function cuti()
+    {
+        $artist = $this->resolveCurrentArtist();
+        $artistName = $artist?->name ?? 'Aurel';
+
+        $terapis = [
+            'nama' => $artistName,
+            'role' => 'Nail Artist',
+            'meja_kerja' => 'Station 01',
+        ];
+
+        $dataCuti = $this->buildDataCuti($artist, $artistName);
 
         return view('terapis.cuti', compact('terapis', 'dataCuti'));
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Appointment;
 use App\Models\AppointmentItem;
+use App\Models\LeaveRequest;
 use App\Models\Service;
 use App\Models\User;
 use Carbon\Carbon;
@@ -151,9 +152,20 @@ class BuyerController extends Controller
             }
         }
 
+        $approvedLeavesByDate = LeaveRequest::approvedLeavesByDate($today);
+        $totalNailArtists = $staffUsers->where('role', 'nail_artist')->count();
+
+        foreach ($approvedLeavesByDate as $dateStr => $leavesOnDate) {
+            $onLeaveNamesOnDate = collect($leavesOnDate)->pluck('artist_name')->unique()->count();
+            if ($totalNailArtists > 0 && $onLeaveNamesOnDate >= $totalNailArtists && ! in_array($dateStr, $fullyBookedDates, true)) {
+                $fullyBookedDates[] = $dateStr;
+            }
+        }
+
         $creator = $primaryService ? $primaryService->uploaded_by : 'Aurel';
         $todayBooked = $bookedSlotsByDate[$today] ?? [];
-        $timeSlots = $this->buildSlotsForDate($todayBooked, $creator, $roster);
+        $onLeaveToday = $this->onLeaveArtistNamesForDate($today);
+        $timeSlots = $this->buildSlotsForDate($todayBooked, $creator, $roster, $onLeaveToday);
 
         $dpPerGuest = 50000;
 
@@ -201,11 +213,14 @@ class BuyerController extends Controller
             ];
         }
 
-        $slots = $this->buildSlotsForDate($bookedTimes, $creator, $roster);
+        $onLeaveNames = $this->onLeaveArtistNamesForDate($date);
+        $slots = $this->buildSlotsForDate($bookedTimes, $creator, $roster, $onLeaveNames);
 
         return response()->json([
             'date' => $date,
             'slots' => $slots,
+            'on_leave_artists' => $onLeaveNames,
+            'creator_on_leave' => in_array($creator, $onLeaveNames, true),
         ]);
     }
 
@@ -243,7 +258,12 @@ class BuyerController extends Controller
         }
 
         // Tentukan Nail Artist yang bertugas (prioritaskan artist yang sudah ditampilkan ke buyer di jadwal)
+        $bookingDate = Carbon::parse($validated['appointment_date'])->toDateString();
         $nailArtists = User::where('role', 'nail_artist')->get();
+        $availableArtists = $nailArtists
+            ->filter(fn (User $artist): bool => ! LeaveRequest::isArtistOnLeave($artist, $bookingDate))
+            ->values();
+
         $assignedArtist = null;
 
         if (! empty($validated['artist_id'])) {
@@ -251,26 +271,42 @@ class BuyerController extends Controller
                 ->where('role', 'nail_artist')
                 ->first();
             if ($requestedArtist) {
+                if (LeaveRequest::isArtistOnLeave($requestedArtist, $bookingDate)) {
+                    return response()->json([
+                        'message' => 'Terapis '.$requestedArtist->name.' sedang cuti pada tanggal tersebut. Silakan pilih tanggal lain atau terapis yang tersedia.',
+                        'errors' => [
+                            'appointment_date' => ['Terapis '.$requestedArtist->name.' sedang cuti pada tanggal tersebut.'],
+                        ],
+                    ], 422);
+                }
+
                 $assignedArtist = $requestedArtist;
             }
         }
 
         if (! $assignedArtist) {
-            $assignedArtist = $nailArtists->first();
+            if ($availableArtists->isEmpty()) {
+                return response()->json([
+                    'message' => 'Semua nail artist sedang cuti pada tanggal tersebut. Silakan pilih tanggal lain.',
+                    'errors' => [
+                        'appointment_date' => ['Semua nail artist sedang cuti pada tanggal tersebut.'],
+                    ],
+                ], 422);
+            }
+
+            $assignedArtist = $availableArtists->first();
 
             if ($validated['design_type'] === 'custom') {
-                // Randomly assign nail artist untuk request desain sendiri
-                if ($nailArtists->isNotEmpty()) {
-                    $assignedArtist = $nailArtists->random();
-                }
+                // Randomly assign nail artist yang tersedia untuk request desain sendiri
+                $assignedArtist = $availableArtists->random();
             } elseif (! empty($validated['nail_art_id'])) {
                 $catalogService = Service::find($validated['nail_art_id']);
                 if ($catalogService) {
                     $creatorUser = User::where('name', $catalogService->uploaded_by)->first();
-                    if ($creatorUser && $creatorUser->role === 'nail_artist') {
+                    if ($creatorUser && $creatorUser->role === 'nail_artist' && ! LeaveRequest::isArtistOnLeave($creatorUser, $bookingDate)) {
                         $assignedArtist = $creatorUser;
-                    } elseif ($nailArtists->isNotEmpty()) {
-                        $assignedArtist = $nailArtists->random();
+                    } else {
+                        $assignedArtist = $availableArtists->random();
                     }
                 }
             }
@@ -428,27 +464,58 @@ class BuyerController extends Controller
     }
 
     /**
+     * Ambil daftar nama terapis yang sedang cuti (disetujui) pada tanggal tertentu.
+     *
+     * @return array<int, string>
+     */
+    private function onLeaveArtistNamesForDate(string $date): array
+    {
+        return LeaveRequest::approvedForDate($date)
+            ->pluck('artist_name')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
      * Bangun daftar slot jam beserta penugasan artist berdasarkan slot yang sudah terbooking di DB.
      *
      * @param  array<int, string>  $bookedTimes
      * @param  array<string, array<string, mixed>>  $roster
+     * @param  array<int, string>  $onLeaveNames
      * @return array<int, array<string, mixed>>
      */
-    private function buildSlotsForDate(array $bookedTimes, string $creator, array $roster): array
+    private function buildSlotsForDate(array $bookedTimes, string $creator, array $roster, array $onLeaveNames = []): array
     {
         $artistNames = array_keys($roster);
-        $fallbackList = array_values(array_filter($artistNames, fn ($n) => $n !== 'Admin'));
-        if (empty($fallbackList)) {
-            $fallbackList = $artistNames;
-        }
+        $availableList = array_values(array_filter(
+            $artistNames,
+            fn (string $name): bool => $name !== 'Admin' && ! in_array($name, $onLeaveNames, true)
+        ));
 
         $slots = [];
         foreach ($this->studioTimeSlots() as $index => $time) {
+            if (empty($availableList)) {
+                $slots[] = [
+                    'time' => $time,
+                    'status' => 'booked',
+                    'assigned_artist' => null,
+                    'assignment_type' => 'on_leave',
+                ];
+
+                continue;
+            }
+
             $isBooked = in_array($time, $bookedTimes, true);
-            $fallbackName = $fallbackList[$index % max(1, count($fallbackList))] ?? 'Aurel';
+            $fallbackName = $availableList[$index % count($availableList)];
 
             if (! $isBooked) {
-                if (isset($roster[$creator]) && $creator !== 'Admin') {
+                $creatorAvailable = isset($roster[$creator])
+                    && $creator !== 'Admin'
+                    && ! in_array($creator, $onLeaveNames, true);
+
+                if ($creatorAvailable) {
                     $assigned = $roster[$creator];
                     $assignmentType = 'creator';
                 } else {

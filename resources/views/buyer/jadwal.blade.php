@@ -594,7 +594,7 @@
 
                   <div class="lq-summary-item">
                     <span class="label">👩‍🎨 Nail Artist</span>
-                    <span class="val" id="sumArtistName">{{ $timeSlots[0]['assigned_artist']['name'] }}</span>
+                    <span class="val" id="sumArtistName">{{ $timeSlots[0]['assigned_artist']['name'] ?? 'Terapis Studio' }}</span>
                   </div>
                 </div>
 
@@ -1514,16 +1514,21 @@
           const targetArtist = currentArt.uploader || 'Aurel';
 
           let slots = [];
+          let creatorOnLeave = false;
+          let onLeaveArtists = [];
           try {
             const resp = await fetch(`{{ route('jadwal.availability') }}?date=${encodeURIComponent(dateStr)}&creator=${encodeURIComponent(targetArtist)}`, {
               headers: { 'Accept': 'application/json' }
             });
             if (resp.ok) {
               const data = await resp.json();
+              creatorOnLeave = Boolean(data.creator_on_leave);
+              onLeaveArtists = Array.isArray(data.on_leave_artists) ? data.on_leave_artists : [];
               slots = (data.slots || []).map(s => ({
                 time: s.time,
                 status: s.status,
-                artist: s.assigned_artist ? s.assigned_artist.name : targetArtist
+                assignmentType: s.assignment_type || 'auto',
+                artist: s.assigned_artist ? s.assigned_artist.name : null
               }));
             }
           } catch (err) {
@@ -1535,6 +1540,7 @@
               return {
                 time: time,
                 status: isBooked ? 'booked' : 'available',
+                assignmentType: 'auto',
                 artist: (!isBooked && (targetArtist in rosterData)) ? targetArtist : fallbackName
               };
             });
@@ -1551,14 +1557,15 @@
             if (slot.status === 'booked') {
               btn.classList.add('is-booked');
               btn.disabled = true;
-              btn.innerHTML = `${slot.time.substring(0, 5)} <small style="font-size:0.65rem; display:block;">Penuh</small>`;
+              const bookedLabel = slot.assignmentType === 'on_leave' ? 'Cuti' : 'Penuh';
+              btn.innerHTML = `${slot.time.substring(0, 5)} <small style="font-size:0.65rem; display:block;">${bookedLabel}</small>`;
             } else {
               if (!firstAvailableSelected) {
                 btn.classList.add('is-selected');
                 firstAvailableSelected = true;
                 selectedTimeStr = slot.time;
                 sumTimeDisplay.textContent = slot.time;
-                updateAssignedArtist(slot.artist);
+                if (slot.artist) updateAssignedArtist(slot.artist);
               }
 
               btn.innerHTML = `${slot.time.substring(0, 5)}`;
@@ -1569,12 +1576,31 @@
 
                 selectedTimeStr = slot.time;
                 sumTimeDisplay.textContent = slot.time;
-                updateAssignedArtist(slot.artist);
+                if (slot.artist) updateAssignedArtist(slot.artist);
               });
             }
 
             slotsContainer.appendChild(btn);
           });
+
+          const hintEl = document.getElementById('slotAvailabilityHint');
+          if (hintEl) {
+            if (!firstAvailableSelected) {
+              selectedTimeStr = '';
+              sumTimeDisplay.textContent = 'Tidak tersedia';
+              selectedArtistId = null;
+              hintEl.textContent = onLeaveArtists.length > 0
+                ? 'Semua terapis sedang cuti atau jadwal penuh pada tanggal ini'
+                : 'Semua slot pada tanggal ini sudah penuh';
+              hintEl.style.color = '#c62828';
+            } else if (creatorOnLeave) {
+              hintEl.textContent = `${targetArtist} sedang cuti — dialihkan ke terapis yang tersedia`;
+              hintEl.style.color = 'var(--lq-rose-deep)';
+            } else {
+              hintEl.textContent = 'Jadwal tersedia untuk tanggal terpilih';
+              hintEl.style.color = 'var(--lq-mauve)';
+            }
+          }
         }
 
         let selectedArtistId = null;

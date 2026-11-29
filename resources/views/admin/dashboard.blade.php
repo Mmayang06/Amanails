@@ -509,6 +509,9 @@
                   <span class="d-flex align-items-center gap-1">
                     <span style="width: 10px; height: 10px; background: var(--lq-plum); border-radius: 2px; display: inline-block;"></span> Tanggal Dipilih
                   </span>
+                  <span class="d-flex align-items-center gap-1">
+                    <span style="width: 10px; height: 10px; background: #c62828; border-radius: 2px; display: inline-block;"></span> Terapis Cuti (Disetujui)
+                  </span>
                 </div>
 
                 <!-- Grid Hari Header -->
@@ -547,6 +550,8 @@
                 </button>
               </div>
             </div>
+
+            <div id="adminCutiDateBanner" class="mb-3" style="display: none;"></div>
 
             <div class="adm-table-wrap">
               <table class="table table-borderless" id="tableAppointmentWrap">
@@ -735,6 +740,7 @@
   <script>
     /* ══ DATA JADWAL APPOINTMENT BULANAN LANGSUNG DARI DATABASE ══ */
     var jadwalAppointmentBulan = @json($appointmentsByDate);
+    var cutiTerapisBulan = @json($cutiByDate);
 
     var todayDateStr = @json($todayDate);
     var todayParts = todayDateStr.split('-');
@@ -815,6 +821,13 @@
 
         var appts = jadwalAppointmentBulan[dateKey] || [];
         var apptCount = appts.length;
+        var leaves = cutiTerapisBulan[dateKey] || [];
+        var leaveNames = [];
+        leaves.forEach(function(lv) {
+          if (lv.artist_name && leaveNames.indexOf(lv.artist_name) === -1) {
+            leaveNames.push(lv.artist_name);
+          }
+        });
 
         var cell = document.createElement('div');
         var cellClass = 'lq-cal-cell';
@@ -829,15 +842,26 @@
         }
         cell.className = cellClass;
         cell.setAttribute('data-date', dateKey);
+        if (leaveNames.length > 0 && dateKey !== selectedCalDate) {
+          cell.style.background = '#fdf3f2';
+          cell.style.borderColor = '#f5c2c2';
+        }
 
         var topHtml = '<div class="d-flex justify-content-between align-items-center">' +
                       '<span class="lq-cal-num">' + d + '</span>' +
                       (dateKey === todayDateStr ? '<span style="font-size: 0.55rem; color: var(--lq-gold); font-weight: 700; letter-spacing: 0.05em;">HARI INI</span>' : '') +
                       '</div>';
 
-        var botHtml = apptCount > 0 ?
-          '<div class="mt-1"><span class="lq-cal-badge">' + apptCount + ' Klien</span></div>' :
-          '<div class="mt-1" style="height: 12px;"></div>';
+        var leaveBadgeHtml = leaveNames.length > 0
+          ? '<span class="lq-cal-badge" style="background: #c62828; color: #fff;">Cuti: ' + leaveNames.join(', ') + '</span>'
+          : '';
+        var apptBadgeHtml = apptCount > 0
+          ? '<span class="lq-cal-badge">' + apptCount + ' Klien</span>'
+          : '';
+
+        var botHtml = (leaveBadgeHtml || apptBadgeHtml)
+          ? '<div class="mt-1 d-flex flex-column gap-1">' + leaveBadgeHtml + apptBadgeHtml + '</div>'
+          : '<div class="mt-1" style="height: 12px;"></div>';
 
         cell.innerHTML = topHtml + botHtml;
 
@@ -870,6 +894,33 @@
       var heading = document.getElementById('selectedDateTableTitle');
       if (heading) {
         heading.textContent = 'Jadwal appointment: ' + formatTanggalIndo(dateKey);
+      }
+
+      var cutiBanner = document.getElementById('adminCutiDateBanner');
+      var leaves = cutiTerapisBulan[dateKey] || [];
+      if (cutiBanner) {
+        if (leaves.length > 0) {
+          var seenArtists = {};
+          var itemsHtml = '';
+          leaves.forEach(function(lv) {
+            var key = lv.artist_name + '|' + lv.leave_type;
+            if (seenArtists[key]) return;
+            seenArtists[key] = true;
+            itemsHtml += '<li style="margin-bottom: 0.2rem;"><strong>' + lv.artist_name + '</strong> (' + lv.leave_type + ' &middot; ' + lv.date_range + ')' +
+                         (lv.reason ? ' &mdash; <span style="color: var(--lq-mauve);">' + lv.reason + '</span>' : '') + '</li>';
+          });
+          cutiBanner.style.display = 'block';
+          cutiBanner.innerHTML = '<div class="p-3 rounded" style="background: #fdf3f2; border: 1px solid #f5c2c2; font-size: 0.86rem; color: #7f1d1d;">' +
+                                 '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">' +
+                                 '<strong>Terapis Cuti (Disetujui) pada ' + formatTanggalIndo(dateKey) + '</strong>' +
+                                 '<span class="adm-badge ditolak" style="font-size: 0.65rem;">Tidak Menerima Booking</span>' +
+                                 '</div>' +
+                                 '<ul class="mb-0 ps-3">' + itemsHtml + '</ul>' +
+                                 '</div>';
+        } else {
+          cutiBanner.style.display = 'none';
+          cutiBanner.innerHTML = '';
+        }
       }
 
       // Sync default date di modal tambah jadwal

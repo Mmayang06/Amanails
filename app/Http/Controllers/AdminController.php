@@ -55,10 +55,13 @@ class AdminController extends Controller
             ->where('service_type', 'addon')
             ->get();
 
+        $cutiByDate = LeaveRequest::approvedLeavesByDate();
+
         return view('admin.dashboard', compact(
             'activeTab',
             'appointments',
             'appointmentsByDate',
+            'cutiByDate',
             'todayDate',
             'todayShort',
             'todayFullShort',

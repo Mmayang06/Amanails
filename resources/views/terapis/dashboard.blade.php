@@ -259,6 +259,9 @@
                 <span class="d-flex align-items-center gap-1">
                   <span style="width: 10px; height: 10px; background: var(--lq-plum); border-radius: 2px; display: inline-block;"></span> Tanggal Dipilih
                 </span>
+                <span class="d-flex align-items-center gap-1">
+                  <span style="width: 10px; height: 10px; background: #c62828; border-radius: 2px; display: inline-block;"></span> Cuti / Libur (Disetujui)
+                </span>
               </div>
 
               <!-- Grid Hari Header -->
@@ -333,6 +336,80 @@
               </div>
             @endforeach
           </div>
+        </div>
+
+        <!-- ================= RINGKASAN KUOTA & PENGAJUAN CUTI (DARI DATABASE) ================= -->
+        <div class="lq-pkg-card mb-4" style="padding: 2.2rem 2.4rem;">
+          <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4 pb-3" style="border-bottom: 1px solid var(--lq-line-soft);">
+            <div>
+              <span class="lq-eyebrow" style="margin-bottom: 0.25rem;">Manajemen Cuti Terapis</span>
+              <h3 style="font-size: 1.65rem; margin-bottom: 0.25rem; font-family: var(--lq-serif); color: var(--lq-ink);">
+                Ringkasan Kuota &amp; Pengajuan Cuti
+              </h3>
+              <p class="lq-pkg-sub" style="margin: 0;">{{ $dataCuti['periode'] }} &middot; Data langsung dari pengajuan cuti Anda</p>
+            </div>
+            <div>
+              <a href="{{ route('terapis.cuti') }}" class="lq-btn lq-btn-outline lq-btn-sm">
+                Kelola &amp; Ajukan Cuti &rarr;
+              </a>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-4">
+              <div class="p-3 rounded text-center" style="background: var(--lq-cream-2); border: 1px solid var(--lq-line-soft);">
+                <span class="lq-eyebrow" style="font-size: 0.66rem; margin-bottom: 0.25rem; display: block;">Kuota Bulanan</span>
+                <div style="font-family: var(--lq-serif); font-size: 2rem; color: var(--lq-rose-deep); line-height: 1.1;">
+                  {{ $dataCuti['kuota_bulanan'] }} <small style="font-size: 0.9rem; color: var(--lq-mauve);">Hari</small>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-3 rounded text-center" style="background: var(--lq-cream-2); border: 1px solid var(--lq-line-soft);">
+                <span class="lq-eyebrow" style="font-size: 0.66rem; margin-bottom: 0.25rem; display: block;">Cuti Terpakai</span>
+                <div style="font-family: var(--lq-serif); font-size: 2rem; color: var(--lq-mauve); line-height: 1.1;">
+                  {{ $dataCuti['cuti_terpakai'] }} <small style="font-size: 0.9rem; color: var(--lq-mauve);">Hari</small>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-3 rounded text-center" style="background: var(--lq-cream-2); border: 1px solid var(--lq-line-soft);">
+                <span class="lq-eyebrow" style="font-size: 0.66rem; margin-bottom: 0.25rem; display: block;">Sisa Kuota</span>
+                <div style="font-family: var(--lq-serif); font-size: 2rem; color: var(--lq-gold); line-height: 1.1;">
+                  {{ $dataCuti['sisa_cuti'] }} <small style="font-size: 0.9rem; color: var(--lq-mauve);">Hari</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          @php
+            $riwayatCutiTerbaru = array_slice($dataCuti['riwayat'], 0, 3);
+          @endphp
+          @forelse($riwayatCutiTerbaru as $cuti)
+            @php
+              $statusKey = $cuti['status_key'] ?? 'menunggu';
+              $badgeStyle = match ($statusKey) {
+                  'disetujui' => 'background: #eef6ee; color: #27ae60;',
+                  'ditolak' => 'background: #fdf0f0; color: #c62828;',
+                  default => 'background: var(--lq-gold); color: var(--lq-plum-deep);',
+              };
+            @endphp
+            <div class="p-3 rounded mb-2" style="background: var(--lq-cream-2); border: 1px solid var(--lq-line-soft); font-size: 0.86rem;">
+              <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
+                <strong style="color: var(--lq-ink); font-family: var(--lq-serif); font-size: 1rem;">{{ $cuti['tipe'] }}</strong>
+                <span class="lq-pkg-tag" style="position: static; font-size: 0.62rem; padding: 0.25rem 0.65rem; {{ $badgeStyle }}">
+                  {{ $cuti['status'] }}
+                </span>
+              </div>
+              <div style="font-size: 0.82rem; color: var(--lq-mauve);">
+                Tanggal: <strong>{{ $cuti['tanggal'] }}</strong> &middot; Durasi: <strong>{{ $cuti['durasi'] }}</strong>
+              </div>
+            </div>
+          @empty
+            <p class="mb-0 text-center py-3" style="color: var(--lq-mauve); font-size: 0.88rem;">
+              Belum ada riwayat pengajuan cuti di database.
+            </p>
+          @endforelse
         </div>
 
       </div>
@@ -1412,6 +1489,7 @@
 
       // ================= LOGIKA KALENDER 1 BULAN KEDEPAN =================
       var jadwalSatuBulan = @json($jadwalSatuBulan);
+      var cutiTerapisDates = @json($cutiByDate);
       var todayDateStr = @json($todayDate);
       var todayParts = todayDateStr.split('-');
       var currentCalYear = parseInt(todayParts[0], 10);
@@ -1507,6 +1585,8 @@
 
           var appts = jadwalSatuBulan[dateKey] || [];
           var apptCount = appts.length;
+          var leaves = cutiTerapisDates[dateKey] || [];
+          var isOnLeave = leaves.length > 0;
 
           var cell = document.createElement('div');
           var cellClass = 'lq-cal-cell';
@@ -1521,15 +1601,26 @@
           }
           cell.className = cellClass;
           cell.setAttribute('data-date', dateKey);
+          if (isOnLeave && dateKey !== selectedCalDate) {
+            cell.style.background = '#fdf3f2';
+            cell.style.borderColor = '#f5c2c2';
+          }
 
           var topHtml = '<div class="d-flex justify-content-between align-items-center">' +
                         '<span class="lq-cal-num">' + d + '</span>' +
                         (dateKey === todayDateStr ? '<span style="font-size: 0.55rem; color: var(--lq-gold); font-weight: 700; letter-spacing: 0.05em;">HARI INI</span>' : '') +
                         '</div>';
 
-          var botHtml = apptCount > 0 ?
-            '<div class="mt-1"><span class="lq-cal-badge">' + apptCount + ' Klien</span></div>' :
-            '<div class="mt-1" style="height: 12px;"></div>';
+          var botHtml = '';
+          if (isOnLeave && apptCount > 0) {
+            botHtml = '<div class="mt-1 d-flex flex-column gap-1"><span class="lq-cal-badge" style="background: #c62828; color: #fff;">Libur / Cuti</span><span class="lq-cal-badge">' + apptCount + ' Klien</span></div>';
+          } else if (isOnLeave) {
+            botHtml = '<div class="mt-1"><span class="lq-cal-badge" style="background: #c62828; color: #fff;">Libur / Cuti</span></div>';
+          } else if (apptCount > 0) {
+            botHtml = '<div class="mt-1"><span class="lq-cal-badge">' + apptCount + ' Klien</span></div>';
+          } else {
+            botHtml = '<div class="mt-1" style="height: 12px;"></div>';
+          }
 
           cell.innerHTML = topHtml + botHtml;
 
@@ -1566,8 +1657,30 @@
 
         titleEl.textContent = formatTanggalIndo(dateKey);
         var appts = jadwalSatuBulan[dateKey] || [];
+        var leaves = cutiTerapisDates[dateKey] || [];
+        var leaveBannerHtml = '';
+
+        if (leaves.length > 0) {
+          var leaveInfo = leaves[0];
+          leaveBannerHtml = '<div class="lq-appt-card mb-3" style="background: #fdf3f2; border: 1px solid #f5c2c2;">' +
+                            '  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">' +
+                            '    <strong style="font-family: var(--lq-serif); font-size: 1.1rem; color: #9c1f1f;">Tanggal Libur / Cuti Disetujui</strong>' +
+                            '    <span class="lq-pkg-tag" style="position: static; font-size: 0.62rem; padding: 0.25rem 0.65rem; background: #c62828; color: #fff;">' + leaveInfo.leave_type + '</span>' +
+                            '  </div>' +
+                            '  <p style="font-size: 0.85rem; color: #7f1d1d; margin-bottom: 0.25rem;">Periode: <strong>' + leaveInfo.date_range + '</strong> &middot; Buyer tidak dapat membuat appointment ke Anda pada tanggal ini.</p>' +
+                            '  <p style="font-size: 0.82rem; color: var(--lq-mauve); font-style: italic; margin: 0;">&ldquo;' + leaveInfo.reason + '&rdquo;</p>' +
+                            '</div>';
+        }
 
         if (appts.length === 0) {
+          if (leaves.length > 0) {
+            badgeEl.textContent = 'Sedang Cuti / Libur';
+            badgeEl.style.background = '#c62828';
+            badgeEl.style.color = '#fff';
+            container.innerHTML = leaveBannerHtml;
+            return;
+          }
+
           badgeEl.textContent = 'Belum Ada Klien';
           badgeEl.style.background = 'var(--lq-cream-2)';
           badgeEl.style.color = 'var(--lq-mauve)';
@@ -1585,7 +1698,7 @@
         badgeEl.style.background = 'var(--lq-plum)';
         badgeEl.style.color = '#fff';
 
-        var html = '';
+        var html = leaveBannerHtml;
         appts.forEach(function(item) {
           var statusBg = item.status === 'Selesai' ? 'background: #eef6ee; color: #27ae60;' :
                         (item.status === 'Sedang Berlangsung' ? 'background: var(--lq-gold); color: var(--lq-plum-deep);' :
