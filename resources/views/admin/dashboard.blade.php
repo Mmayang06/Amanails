@@ -405,7 +405,7 @@
         <ul class="lq-nav-links">
           <li><a href="{{ url('/admin/dashboard') }}"
               class="{{ $currentTab === 'appointment' ? 'is-active' : '' }}">Appointment</a></li>
-          <li><a href="{{ url('/admin/pembayaran') }}">Pembayaran</a></li>
+          <li><a href="{{ url('/admin/pembayaran') }}">Pembayaran <span class="adm-nav-badge {{ ($pendingPembayaranCount ?? 0) === 0 ? 'is-zero' : '' }}">{{ $pendingPembayaranCount ?? 0 }}</span></a></li>
           <li><a href="{{ url('/admin/cuti') }}" class="{{ $currentTab === 'cuti' ? 'is-active' : '' }}">Approve
               Cuti <span class="adm-nav-badge {{ ($pendingCutiCount ?? 0) === 0 ? 'is-zero' : '' }}">{{ $pendingCutiCount ?? 0 }}</span></a></li>
           <li><a href="{{ url('/admin/katalog') }}">Katalog</a></li>
@@ -557,7 +557,6 @@
                     <th>Layanan</th>
                     <th>Nail Artist</th>
                     <th>Status</th>
-                    <th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="appointmentBody">
@@ -704,7 +703,7 @@
           <h5>Admin</h5>
           <ul>
             <li><a href="{{ url('/admin/dashboard') }}">Appointment</a></li>
-            <li><a href="{{ url('/admin/pembayaran') }}">Pembayaran</a></li>
+            <li><a href="{{ url('/admin/pembayaran') }}">Pembayaran <span class="adm-nav-badge {{ ($pendingPembayaranCount ?? 0) === 0 ? 'is-zero' : '' }}">{{ $pendingPembayaranCount ?? 0 }}</span></a></li>
             <li><a href="{{ url('/admin/cuti') }}">Approve Cuti</a></li>
             <li><a href="{{ url('/admin/katalog') }}">Katalog</a></li>
           </ul>
@@ -934,80 +933,16 @@
         else if (s === 'batal' || s === 'ditolak' || s === 'dibatalkan') badgeClass += 'batal';
         else badgeClass += 'pending';
 
-        var cleanWa = String(item.telepon || '').replace(/[^0-9]/g, '');
-        if (cleanWa.startsWith('0')) cleanWa = '62' + cleanWa.substring(1);
-        var waText = 'Halo Kak ' + (item.pelanggan || '') + ', reservasi Anda di *Amanails Nail Bar* (' + (item.booking_code || '') + ') telah *DIKONFIRMASI*!%0A%0A' +
-          'Tanggal: ' + (item.tanggal_label || dateKey) + '%0A' +
-          'Jam: ' + (item.jam || '') + '%0A' +
-          'Layanan: ' + (item.layanan || '') + '%0A' +
-          'Nail Artist: ' + (item.artist || '') + '%0A%0A' +
-          'Kami tunggu kedatangannya di studio ya Kak!';
-        var waHref = cleanWa ? ('https://wa.me/' + cleanWa + '?text=' + encodeURIComponent(decodeURIComponent(waText))) : '#';
-
-        var actionHtml = '';
-        if ((s === 'pending' || s === 'menunggu') && item.dp_status !== 'verified' && item.id) {
-          actionHtml = '<div class="d-flex align-items-center gap-1 flex-wrap">' +
-            '<button type="button" class="lq-btn lq-btn-primary lq-btn-table" onclick="approveDashboardAppt(' + item.id + ', \'' + dateKey + '\', ' + idx + ')">Accept</button>' +
-            '<button type="button" class="lq-btn lq-btn-table lq-btn-table-danger" onclick="rejectDashboardAppt(' + item.id + ', \'' + dateKey + '\', ' + idx + ')">Tolak</button>' +
-            '</div>';
-        } else if (cleanWa && s !== 'batal' && s !== 'ditolak' && s !== 'dibatalkan') {
-          actionHtml = '<a href="' + waHref + '" target="_blank" rel="noopener" class="lq-btn lq-btn-table" style="background:#25D366; color:#fff; border-color:#20bd5a; text-decoration:none;">&#128172; Chat WA</a>';
-        } else {
-          actionHtml = '<span style="font-size:0.75rem; color:var(--lq-mauve);">-</span>';
-        }
-
         rowsHtml += '<tr>' +
           '<td>' + item.jam + '</td>' +
           '<td>' + item.pelanggan + '</td>' +
           '<td>' + item.layanan + '</td>' +
           '<td>' + item.artist + '</td>' +
           '<td><span class="' + badgeClass + '">' + item.status + '</span></td>' +
-          '<td>' + actionHtml + '</td>' +
           '</tr>';
       });
 
       tbody.innerHTML = rowsHtml;
-    }
-
-    async function approveDashboardAppt(id, dateKey, idx) {
-      var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-      try {
-        var res = await fetch('/admin/pembayaran/' + id + '/approve', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
-          body: JSON.stringify({})
-        });
-        var data = await res.json();
-        if (!res.ok || !data.success) throw new Error(data.message || 'Gagal approve.');
-        if (jadwalAppointmentBulan[dateKey] && jadwalAppointmentBulan[dateKey][idx]) {
-          jadwalAppointmentBulan[dateKey][idx].dp_status = data.dp_status;
-          jadwalAppointmentBulan[dateKey][idx].status = data.status;
-        }
-        renderSelectedDateDetails(dateKey);
-      } catch (e) {
-        alert(e.message || 'Gagal menyetujui reservasi.');
-      }
-    }
-
-    async function rejectDashboardAppt(id, dateKey, idx) {
-      if (!confirm('Tolak reservasi dan batalkan jadwal ini?')) return;
-      var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-      try {
-        var res = await fetch('/admin/pembayaran/' + id + '/reject', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
-          body: JSON.stringify({ reason: 'Ditolak dari Dashboard Admin' })
-        });
-        var data = await res.json();
-        if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menolak.');
-        if (jadwalAppointmentBulan[dateKey] && jadwalAppointmentBulan[dateKey][idx]) {
-          jadwalAppointmentBulan[dateKey][idx].dp_status = data.dp_status;
-          jadwalAppointmentBulan[dateKey][idx].status = data.status;
-        }
-        renderSelectedDateDetails(dateKey);
-      } catch (e) {
-        alert(e.message || 'Gagal menolak reservasi.');
-      }
     }
 
     /* ══ FILTER APPOINTMENTS (BY STATUS KLIK KARTU STATS) ══ */

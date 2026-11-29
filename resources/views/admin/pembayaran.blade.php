@@ -293,7 +293,7 @@
       <nav class="lq-nav-desktop" aria-label="Navigasi Admin">
         <ul class="lq-nav-links">
           <li><a href="{{ route('admin.dashboard') }}">Appointment</a></li>
-          <li><a href="{{ route('admin.pembayaran') }}" class="is-active">Pembayaran</a></li>
+          <li><a href="{{ route('admin.pembayaran') }}" class="is-active">Pembayaran <span class="adm-nav-badge {{ ($pendingPembayaranCount ?? 0) === 0 ? 'is-zero' : '' }}" id="navPembayaranBadge">{{ $pendingPembayaranCount ?? 0 }}</span></a></li>
           <li><a href="{{ route('admin.cuti') }}">Approve Cuti <span class="adm-nav-badge {{ ($pendingCutiCount ?? 0) === 0 ? 'is-zero' : '' }}">{{ $pendingCutiCount ?? 0 }}</span></a></li>
           <li><a href="{{ route('admin.katalog') }}">Katalog</a></li>
         </ul>
@@ -316,7 +316,7 @@
   <div class="lq-nav-mobile" id="mobile-nav" data-nav-mobile>
     <ul>
       <li><a href="{{ route('admin.dashboard') }}">Appointment</a></li>
-      <li><a href="{{ route('admin.pembayaran') }}" class="is-active">Pembayaran</a></li>
+      <li><a href="{{ route('admin.pembayaran') }}" class="is-active">Pembayaran <span class="adm-nav-badge {{ ($pendingPembayaranCount ?? 0) === 0 ? 'is-zero' : '' }}" id="navPembayaranBadgeMobile">{{ $pendingPembayaranCount ?? 0 }}</span></a></li>
       <li><a href="{{ route('admin.cuti') }}">Approve Cuti <span class="adm-nav-badge {{ ($pendingCutiCount ?? 0) === 0 ? 'is-zero' : '' }}">{{ $pendingCutiCount ?? 0 }}</span></a></li>
       <li><a href="{{ route('admin.katalog') }}">Katalog</a></li>
     </ul>
@@ -526,39 +526,93 @@
                 </div>
               </div>
 
-              <!-- Checklist Pengecekan Anti-Bukti Bodong -->
-              <div class="p-3 rounded mb-3" style="background: #fdf6e7; border: 1px solid rgba(176, 124, 16, 0.25); font-size: 0.8rem; color: #7a5508;">
-                <strong>Tips Cek Keaslian:</strong> Cocokkan <em>nominal transfer</em> dengan jumlah DP di samping, pastikan <em>tanggal/jam transaksi</em> terbaru, dan cek apakah dana benar-benar sudah masuk ke mutasi rekening/QRIS Amanails.
-              </div>
+              <!-- Form & Tombol Verifikasi (Hanya tampil jika belum disetujui) -->
+              <div id="modalDecisionSection">
+                <!-- Input Alasan Penolakan (Jika Bukti Bodong) -->
+                <div class="lq-field mb-3">
+                  <label for="rejectReasonInput" style="font-size: 0.76rem;">Catatan / Alasan Penolakan (Opsional jika disetujui)</label>
+                  <input type="text" id="rejectReasonInput" class="lq-input" placeholder="Contoh: Dana belum masuk mutasi / bukti terindikasi editan...">
+                  <div class="d-flex flex-wrap gap-1 mt-2">
+                    <button type="button" class="adm-reason-chip" onclick="fillRejectReason('Dana tidak ditemukan di mutasi rekening/QRIS')">Dana belum masuk mutasi</button>
+                    <button type="button" class="adm-reason-chip" onclick="fillRejectReason('Bukti transfer tidak valid / terindikasi bodong')">Bukti tidak valid / bodong</button>
+                    <button type="button" class="adm-reason-chip" onclick="fillRejectReason('Nominal transfer tidak sesuai tagihan DP')">Nominal tidak sesuai</button>
+                  </div>
+                </div>
 
-              <!-- Input Alasan Penolakan (Jika Bukti Bodong) -->
-              <div class="lq-field mb-3">
-                <label for="rejectReasonInput" style="font-size: 0.76rem;">Catatan / Alasan Penolakan (Opsional jika disetujui)</label>
-                <input type="text" id="rejectReasonInput" class="lq-input" placeholder="Contoh: Dana belum masuk mutasi / bukti terindikasi editan...">
-                <div class="d-flex flex-wrap gap-1 mt-2">
-                  <button type="button" class="adm-reason-chip" onclick="fillRejectReason('Dana tidak ditemukan di mutasi rekening/QRIS')">Dana belum masuk mutasi</button>
-                  <button type="button" class="adm-reason-chip" onclick="fillRejectReason('Bukti transfer tidak valid / terindikasi bodong')">Bukti tidak valid / bodong</button>
-                  <button type="button" class="adm-reason-chip" onclick="fillRejectReason('Nominal transfer tidak sesuai tagihan DP')">Nominal tidak sesuai</button>
+                <!-- Tombol Aksi Verifikasi -->
+                <div class="d-flex flex-wrap gap-2 mt-1 pt-3" style="border-top: 1px solid var(--lq-line-soft);">
+                  <button type="button" id="btnApprovePayment" class="lq-btn lq-btn-primary flex-grow-1" onclick="submitPaymentDecision('approve')">
+                    Setujui Pembayaran
+                  </button>
+                  <button type="button" id="btnRejectPayment" class="lq-btn lq-btn-table-danger flex-grow-1" style="border-radius: 30px; padding: 0.78rem 1.4rem !important;" onclick="submitPaymentDecision('reject')">
+                    Tolak Pembayaran
+                  </button>
                 </div>
               </div>
 
-              <!-- Tombol Aksi Verifikasi -->
-              <div class="d-flex flex-wrap gap-2 mt-auto pt-2" style="border-top: 1px solid var(--lq-line-soft);">
-                <button type="button" id="btnApprovePayment" class="lq-btn lq-btn-primary flex-grow-1" onclick="submitPaymentDecision('approve')">
-                  Setujui Pembayaran (Valid)
-                </button>
-                <button type="button" id="btnRejectPayment" class="lq-btn lq-btn-table-danger flex-grow-1" style="border-radius: 30px; padding: 0.78rem 1.4rem !important;" onclick="submitPaymentDecision('reject')">
-                  Tolak / Bukti Bodong
-                </button>
-                <a id="btnChatWaModal" href="#" target="_blank" rel="noopener" class="lq-btn lq-btn-sm w-100 text-center" style="display: none; background: #25D366; color: #fff; border: 1px solid #20bd5a; border-radius: 30px; padding: 0.65rem 1.2rem; font-weight: 600; text-decoration: none;">
-                  &#128172; Chat WhatsApp Konfirmasi ke Customer
-                </a>
+              <!-- Info Status Sudah Disetujui -->
+              <div id="modalVerifiedInfo" class="adm-detail-box mt-1" style="display: none; background: #f2f9f2; border-color: #cde6cd;">
+                <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: #2e6930; font-weight: 700; display: block; margin-bottom: 0.25rem;">Pembayaran Sudah Disetujui</span>
+                <p style="font-size: 0.84rem; color: #2e6930; margin: 0;">
+                  Pembayaran DP untuk reservasi ini telah diverifikasi dan disetujui.
+                </p>
               </div>
             </div>
 
           </div>
         </div>
 
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL POP-UP: KIRIM KONFIRMASI WHATSAPP ===================== -->
+  <div class="modal fade" id="modalWaConfirm" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="modalWaConfirmLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="border: none; border-radius: var(--lq-radius-lg); overflow: hidden; box-shadow: 0 30px 80px -20px rgba(0,0,0,0.45); background: var(--lq-white);">
+        <div class="modal-header" style="background: var(--lq-cream); border-bottom: 1px solid var(--lq-line-soft); padding: 1.35rem 1.75rem;">
+          <div>
+            <span class="lq-eyebrow" style="font-size: 0.68rem; margin-bottom: 0.2rem; display: block;">Notifikasi WhatsApp Pelanggan</span>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <h4 class="modal-title" id="modalWaConfirmLabel" style="font-family: var(--lq-serif); font-size: 1.4rem; color: var(--lq-ink); margin: 0;">
+                Kirim Konfirmasi ke Pelanggan
+              </h4>
+              <span id="waModalBadge" class="adm-badge verified">Terverifikasi</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-body" style="padding: 1.65rem 1.75rem;">
+          <p id="waModalIntro" style="font-size: 0.88rem; color: var(--lq-mauve); margin-bottom: 1rem;">
+            Status pembayaran berhasil diperbarui. Kirimkan pesan konfirmasi berikut ke WhatsApp pelanggan:
+          </p>
+
+          <div class="adm-detail-box mb-3">
+            <div class="adm-detail-row">
+              <span>Pelanggan</span>
+              <strong id="waModalClient">-</strong>
+            </div>
+            <div class="adm-detail-row">
+              <span>No. WhatsApp</span>
+              <strong id="waModalPhone">-</strong>
+            </div>
+            <div class="adm-detail-row">
+              <span>Kode Booking</span>
+              <strong id="waModalCode">-</strong>
+            </div>
+          </div>
+
+          <div class="lq-field mb-3">
+            <label for="waPreviewMessage" style="font-size: 0.76rem;">Pesan WhatsApp (Bisa Diedit Sebelum Dikirim)</label>
+            <textarea id="waPreviewMessage" class="lq-textarea" rows="7" style="min-height: 165px; font-size: 0.85rem; line-height: 1.5;"></textarea>
+          </div>
+
+          <div class="pt-2" style="border-top: 1px solid var(--lq-line-soft);">
+            <button type="button" id="btnSendWaConfirm" class="lq-btn lq-btn-primary lq-btn-block" onclick="sendWaConfirmMessage()">
+              Konfirmasi ke WhatsApp &#8599;
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -576,7 +630,7 @@
           <h5>Admin</h5>
           <ul>
             <li><a href="{{ route('admin.dashboard') }}">Appointment</a></li>
-            <li><a href="{{ route('admin.pembayaran') }}">Pembayaran</a></li>
+            <li><a href="{{ route('admin.pembayaran') }}">Pembayaran <span class="adm-nav-badge {{ ($pendingPembayaranCount ?? 0) === 0 ? 'is-zero' : '' }}" id="footerPembayaranBadge">{{ $pendingPembayaranCount ?? 0 }}</span></a></li>
             <li><a href="{{ route('admin.cuti') }}">Approve Cuti <span class="adm-nav-badge {{ ($pendingCutiCount ?? 0) === 0 ? 'is-zero' : '' }}">{{ $pendingCutiCount ?? 0 }}</span></a></li>
             <li><a href="{{ route('admin.katalog') }}">Katalog</a></li>
           </ul>
@@ -615,23 +669,6 @@
       return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
     }
 
-    function buildWaConfirmUrl(item) {
-      var cleanWa = String(item.telepon || '').replace(/[^0-9]/g, '');
-      if (cleanWa.startsWith('0')) cleanWa = '62' + cleanWa.substring(1);
-      if (!cleanWa) return '';
-
-      var text = 'Halo Kak ' + (item.pelanggan || '') + ', reservasi Anda di *Amanails Nail Bar* dengan kode *' + (item.booking_code || '') + '* telah *DIKONFIRMASI*!%0A%0A' +
-        '*Detail Jadwal:*%0A' +
-        '- Tanggal: ' + (item.tanggal || '') + '%0A' +
-        '- Jam: ' + (item.jam || '') + '%0A' +
-        '- Layanan: ' + (item.layanan || '') + '%0A' +
-        '- Nail Artist: ' + (item.artist || '') + '%0A' +
-        '- Status DP: Terverifikasi%0A%0A' +
-        'Kami tunggu kedatangannya di studio ya Kak!';
-
-      return 'https://wa.me/' + cleanWa + '?text=' + encodeURIComponent(decodeURIComponent(text));
-    }
-
     function escapeHtml(str) {
       return String(str ?? '').replace(/[&<>"']/g, function (c) {
         return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
@@ -658,6 +695,13 @@
       document.getElementById('statPendingPay').textContent = pending;
       document.getElementById('statVerifiedPay').textContent = verified;
       document.getElementById('statRejectedPay').textContent = rejected;
+
+      ['navPembayaranBadge', 'navPembayaranBadgeMobile', 'footerPembayaranBadge'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = pending;
+        el.classList.toggle('is-zero', pending === 0);
+      });
     }
 
     function setPaymentFilter(filter) {
@@ -713,11 +757,6 @@
         var btnClass = item.dp_status === 'pending' ? 'lq-btn lq-btn-primary lq-btn-table' : 'lq-btn lq-btn-outline lq-btn-table';
         var btnText = item.dp_status === 'pending' ? 'Periksa Bukti' : 'Detail & Cek';
 
-        var waUrl = item.dp_status === 'verified' ? buildWaConfirmUrl(item) : '';
-        var waBtnHtml = waUrl
-          ? ' <a href="' + waUrl + '" target="_blank" rel="noopener" onclick="event.stopPropagation();" class="lq-btn lq-btn-table" style="background: #25D366; color: #fff; border-color: #20bd5a; text-decoration: none;" title="Chat WA Konfirmasi">&#128172; Chat WA</a>'
-          : '';
-
         html += '<tr onclick="openPaymentModal(' + item.id + ')">' +
           '<td>' +
             '<div style="font-weight: 600; color: var(--lq-ink);">' + escapeHtml(item.booking_code) + '</div>' +
@@ -735,10 +774,7 @@
           '<td>' + proofHtml + '</td>' +
           '<td><span class="' + badge.cls + '">' + badge.label + '</span></td>' +
           '<td>' +
-            '<div class="d-flex align-items-center gap-1 flex-wrap">' +
-              '<button type="button" class="' + btnClass + '" onclick="event.stopPropagation(); openPaymentModal(' + item.id + ')">' + btnText + '</button>' +
-              waBtnHtml +
-            '</div>' +
+            '<button type="button" class="' + btnClass + '" onclick="event.stopPropagation(); openPaymentModal(' + item.id + ')">' + btnText + '</button>' +
           '</td>' +
           '</tr>';
       });
@@ -790,6 +826,15 @@
       document.getElementById('modalNotes').textContent = item.notes || 'Tidak ada catatan khusus.';
       document.getElementById('rejectReasonInput').value = '';
 
+      var isVerified = item.dp_status === 'verified';
+      var isRejected = item.dp_status === 'rejected';
+      var decisionSection = document.getElementById('modalDecisionSection');
+      var verifiedInfo = document.getElementById('modalVerifiedInfo');
+      var btnReject = document.getElementById('btnRejectPayment');
+      if (decisionSection) decisionSection.style.display = isVerified ? 'none' : 'block';
+      if (verifiedInfo) verifiedInfo.style.display = isVerified ? 'block' : 'none';
+      if (btnReject) btnReject.style.display = isRejected ? 'none' : '';
+
       // Preview bukti transfer
       var imgEl = document.getElementById('modalProofImg');
       var noProofEl = document.getElementById('modalNoProofState');
@@ -808,18 +853,6 @@
         fullLinkEl.style.display = 'none';
       }
 
-      // Tombol Chat WA Konfirmasi di modal jika sudah verified
-      var waModalBtn = document.getElementById('btnChatWaModal');
-      if (waModalBtn) {
-        var waModalUrl = item.dp_status === 'verified' ? buildWaConfirmUrl(item) : '';
-        if (waModalUrl) {
-          waModalBtn.href = waModalUrl;
-          waModalBtn.style.display = 'block';
-        } else {
-          waModalBtn.style.display = 'none';
-        }
-      }
-
       var modalEl = document.getElementById('modalDetailPembayaran');
       var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
       modal.show();
@@ -830,21 +863,87 @@
       if (input) input.value = text;
     }
 
-    function showToast(message, isError, waUrl) {
+    function showToast(message, isError) {
       var toast = document.getElementById('paymentToast');
       if (!toast) return;
       toast.style.display = 'block';
       toast.style.background = isError ? '#fdf2f2' : '#eef6ee';
       toast.style.color = isError ? '#a82323' : '#2e6930';
       toast.style.border = isError ? '1px solid #f9d4d4' : '1px solid #d4ebd4';
-      var html = '<span>' + escapeHtml(message) + '</span>';
-      if (waUrl) {
-        html += ' <a href="' + waUrl + '" target="_blank" rel="noopener" class="ms-2 badge text-decoration-none" style="background: #25D366; color: #fff; padding: 0.45rem 0.75rem; font-size: 0.76rem;">&#128172; Chat WA Konfirmasi ke Customer &rarr;</a>';
-      }
-      toast.innerHTML = html;
+      toast.textContent = message;
       setTimeout(function () {
         toast.style.display = 'none';
-      }, 9000);
+      }, 4500);
+    }
+
+    var activeWaTargetPhone = '';
+
+    function openWaConfirmModal(item, action, reason) {
+      if (!item) return;
+
+      var cleanWa = String(item.telepon || '').replace(/[^0-9]/g, '');
+      if (cleanWa.startsWith('0')) cleanWa = '62' + cleanWa.substring(1);
+      activeWaTargetPhone = cleanWa;
+
+      var titleEl = document.getElementById('modalWaConfirmLabel');
+      var badgeEl = document.getElementById('waModalBadge');
+      var introEl = document.getElementById('waModalIntro');
+
+      document.getElementById('waModalClient').textContent = item.pelanggan;
+      document.getElementById('waModalPhone').textContent = item.telepon || '-';
+      document.getElementById('waModalCode').textContent = item.booking_code;
+
+      var message = '';
+      if (action === 'approve') {
+        titleEl.textContent = 'Pembayaran Disetujui';
+        badgeEl.className = 'adm-badge verified';
+        badgeEl.textContent = 'Terverifikasi';
+        introEl.textContent = 'Pembayaran berhasil dikonfirmasi. Silakan kirim pesan persetujuan berikut ke WhatsApp pelanggan:';
+
+        message = 'Halo Kak ' + (item.pelanggan || '') + ', pembayaran DP Anda untuk reservasi di *Amanails Nail Bar* (Kode: *' + (item.booking_code || '') + '*) telah *DIKONFIRMASI*!\n\n' +
+          '*Detail Jadwal:*\n' +
+          '- Tanggal: ' + (item.tanggal || '') + '\n' +
+          '- Jam: ' + (item.jam || '') + '\n' +
+          '- Layanan: ' + (item.layanan || '') + '\n' +
+          '- Nail Artist: ' + (item.artist || '') + '\n' +
+          '- Nominal DP: ' + formatRupiah(item.dp_amount) + ' (Terverifikasi)\n\n' +
+          'Kami tunggu kedatangannya di studio ya Kak!';
+      } else {
+        titleEl.textContent = 'Pembayaran Ditolak';
+        badgeEl.className = 'adm-badge rejected';
+        badgeEl.textContent = 'Ditolak';
+        introEl.textContent = 'Pembayaran ditolak. Silakan kirim pesan pemberitahuan beserta alasannya ke WhatsApp pelanggan:';
+
+        var reasonText = (reason || '').trim() || 'bukti transfer tidak sesuai / tidak dapat diverifikasi';
+        message = 'Halo Kak ' + (item.pelanggan || '') + ', mohon maaf pembayaran DP Anda untuk reservasi di *Amanails Nail Bar* (Kode: *' + (item.booking_code || '') + '*) *DITOLAK* karena ' + reasonText + '.\n\n' +
+          '*Detail Reservasi:*\n' +
+          '- Tanggal: ' + (item.tanggal || '') + '\n' +
+          '- Jam: ' + (item.jam || '') + '\n' +
+          '- Layanan: ' + (item.layanan || '') + '\n\n' +
+          'Silakan hubungi admin atau lakukan pemesanan ulang dengan bukti transfer yang valid ya Kak. Terima kasih.';
+      }
+
+      document.getElementById('waPreviewMessage').value = message;
+
+      var sendBtn = document.getElementById('btnSendWaConfirm');
+      if (sendBtn) {
+        sendBtn.textContent = activeWaTargetPhone ? 'Konfirmasi ke WhatsApp \u2197' : 'Tutup (No. WA Tidak Tersedia)';
+      }
+
+      var waModalEl = document.getElementById('modalWaConfirm');
+      bootstrap.Modal.getOrCreateInstance(waModalEl).show();
+    }
+
+    function sendWaConfirmMessage() {
+      if (activeWaTargetPhone) {
+        var msg = (document.getElementById('waPreviewMessage')?.value || '').trim();
+        var url = 'https://wa.me/' + activeWaTargetPhone + '?text=' + encodeURIComponent(msg);
+        window.open(url, '_blank', 'noopener');
+      }
+
+      var waModalEl = document.getElementById('modalWaConfirm');
+      var modal = bootstrap.Modal.getInstance(waModalEl);
+      if (modal) modal.hide();
     }
 
     async function submitPaymentDecision(action) {
@@ -889,27 +988,20 @@
 
         updateStatsUI();
         renderPaymentTable();
+        showToast(result.message, action === 'reject');
 
-        // Tombol Chat WA Konfirmasi di modal jika sudah verified
-      var waModalBtn = document.getElementById('btnChatWaModal');
-      if (waModalBtn) {
-        var waModalUrl = item.dp_status === 'verified' ? buildWaConfirmUrl(item) : '';
-        if (waModalUrl) {
-          waModalBtn.href = waModalUrl;
-          waModalBtn.style.display = 'block';
-        } else {
-          waModalBtn.style.display = 'none';
-        }
-      }
-
-      var modalEl = document.getElementById('modalDetailPembayaran');
+        var modalEl = document.getElementById('modalDetailPembayaran');
         var modal = bootstrap.Modal.getInstance(modalEl);
-        if (modal) modal.hide();
-
-        var waUrlAfterApprove = (action === 'approve' && item) ? buildWaConfirmUrl(item) : '';
-        showToast(result.message, action === 'reject', waUrlAfterApprove);
+        if (modal && modalEl.classList.contains('show')) {
+          modalEl.addEventListener('hidden.bs.modal', function onHidden() {
+            openWaConfirmModal(item, action, reason);
+          }, { once: true });
+          modal.hide();
+        } else {
+          openWaConfirmModal(item, action, reason);
+        }
       } catch (err) {
-        alert(err.message || 'Terjadi kesalahan saat menyimpan verifikasi.');
+        showToast(err.message || 'Terjadi kesalahan saat menyimpan verifikasi.', true);
       } finally {
         btnApprove.disabled = false;
         btnReject.disabled = false;

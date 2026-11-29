@@ -138,18 +138,33 @@ class AdminController extends Controller
     /**
      * Setujui (verifikasi) bukti pembayaran DP buyer.
      */
-    public function approvePembayaran(Appointment $appointment): JsonResponse
+    public function approvePembayaran(Request $request, Appointment $appointment): JsonResponse
     {
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
         $appointment->dp_status = 'verified';
+        $appointment->dp_verified_by = Auth::id();
+        $appointment->dp_verified_at = now();
         if (in_array($appointment->status, ['Menunggu', 'Dibatalkan'], true)) {
             $appointment->status = 'Terkonfirmasi';
         }
+
+        $note = trim((string) ($validated['reason'] ?? ''));
+        if ($note !== '') {
+            $baseNotes = preg_replace('/\s*\[(Disetujui|Ditolak) Admin:[^\]]*\]$/', '', (string) $appointment->notes);
+            $appointment->notes = trim($baseNotes.($baseNotes !== '' ? "\n" : '').'[Disetujui Admin: '.$note.']');
+        }
+
         $appointment->save();
 
         return response()->json([
             'success' => true,
             'dp_status' => $appointment->dp_status,
             'status' => $appointment->status,
+            'dp_verified_at' => $appointment->dp_verified_at?->toIso8601String(),
+            'notes' => $appointment->notes,
             'message' => 'Pembayaran DP untuk '.$appointment->booking_code.' berhasil disetujui.',
         ]);
     }
@@ -164,11 +179,13 @@ class AdminController extends Controller
         ]);
 
         $appointment->dp_status = 'rejected';
+        $appointment->dp_verified_by = Auth::id();
+        $appointment->dp_verified_at = now();
         $appointment->status = 'Dibatalkan';
 
         $reason = trim((string) ($validated['reason'] ?? ''));
         if ($reason !== '') {
-            $baseNotes = preg_replace('/\s*\[Ditolak Admin:[^\]]*\]$/', '', (string) $appointment->notes);
+            $baseNotes = preg_replace('/\s*\[(Disetujui|Ditolak) Admin:[^\]]*\]$/', '', (string) $appointment->notes);
             $appointment->notes = trim($baseNotes.($baseNotes !== '' ? "\n" : '').'[Ditolak Admin: '.$reason.']');
         }
 

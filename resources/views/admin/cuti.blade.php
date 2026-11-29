@@ -185,7 +185,7 @@
         <nav class="lq-nav-desktop" aria-label="Navigasi Admin">
           <ul class="lq-nav-links">
             <li><a href="{{ url('/admin/dashboard') }}">Appointment</a></li>
-            <li><a href="{{ url('/admin/pembayaran') }}">Pembayaran</a></li>
+            <li><a href="{{ url('/admin/pembayaran') }}">Pembayaran <span class="adm-nav-badge {{ ($pendingPembayaranCount ?? 0) === 0 ? 'is-zero' : '' }}">{{ $pendingPembayaranCount ?? 0 }}</span></a></li>
             <li>
               <a href="{{ url('/admin/cuti') }}" class="is-active">
                 Approve Cuti
@@ -212,7 +212,7 @@
     <div class="lq-nav-mobile" id="mobile-nav" data-nav-mobile>
       <ul>
         <li><a href="{{ url('/admin/dashboard') }}">Appointment</a></li>
-        <li><a href="{{ url('/admin/pembayaran') }}">Pembayaran</a></li>
+        <li><a href="{{ url('/admin/pembayaran') }}">Pembayaran <span class="adm-nav-badge {{ ($pendingPembayaranCount ?? 0) === 0 ? 'is-zero' : '' }}">{{ $pendingPembayaranCount ?? 0 }}</span></a></li>
         <li><a href="{{ url('/admin/cuti') }}" class="is-active">Approve Cuti <span class="adm-nav-badge {{ ($pendingCutiCount ?? 0) === 0 ? 'is-zero' : '' }}" id="navCutiBadgeMobile">{{ $pendingCutiCount ?? 0 }}</span></a></li>
         <li><a href="{{ url('/admin/katalog') }}">Katalog</a></li>
       </ul>
@@ -480,7 +480,7 @@
             <h5>Admin</h5>
             <ul>
               <li><a href="{{ url('/admin/dashboard') }}">Appointment</a></li>
-              <li><a href="{{ url('/admin/pembayaran') }}">Pembayaran</a></li>
+              <li><a href="{{ url('/admin/pembayaran') }}">Pembayaran <span class="adm-nav-badge {{ ($pendingPembayaranCount ?? 0) === 0 ? 'is-zero' : '' }}">{{ $pendingPembayaranCount ?? 0 }}</span></a></li>
               <li><a href="{{ url('/admin/cuti') }}">Approve Cuti</a></li>
               <li><a href="{{ url('/admin/katalog') }}">Katalog</a></li>
             </ul>

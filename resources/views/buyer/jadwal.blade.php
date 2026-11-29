@@ -1113,7 +1113,10 @@
                 </div>
               </div>
 
-              <small class="text-muted d-block mt-2" style="font-size:0.75rem; line-height:1.4;">
+              <div id="receiptRequiredHint" style="font-size:0.78rem; color:#a82323; font-weight:600; margin-top:0.55rem;">
+                * Wajib unggah foto bukti pembayaran DP agar tombol kirim reservasi aktif.
+              </div>
+              <small class="text-muted d-block mt-1" style="font-size:0.75rem; line-height:1.4;">
                 *Setelah bukti DP diunggah, <strong>Admin</strong> akan memverifikasi dan jadwal Anda otomatis tercatat di sistem studio.
               </small>
             </div>
@@ -1122,7 +1125,7 @@
 
           <div class="modal-footer" style="background: var(--lq-cream-2); padding: 0.9rem 1.5rem;">
             <button type="button" class="lq-btn lq-btn-outline lq-btn-sm" data-bs-dismiss="modal">Tutup</button>
-            <button type="button" class="lq-btn lq-btn-primary lq-btn-sm" id="btnSubmitPayment">
+            <button type="button" class="lq-btn lq-btn-primary lq-btn-sm" id="btnSubmitPayment" disabled style="opacity: 0.45; cursor: not-allowed;">
               Kirim Bukti DP &amp; Selesaikan Reservasi &rarr;
             </button>
           </div>
@@ -1646,6 +1649,7 @@
             qrisImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=${encodeURIComponent('QRIS-AMANAILS-DP-' + numericDp)}`;
           }
 
+          if (typeof syncPaymentSubmitState === 'function') syncPaymentSubmitState();
           modal.show();
         });
 
@@ -1677,10 +1681,27 @@
         const receiptPreviewBox = document.getElementById('receiptPreviewBox');
         const receiptPreviewImg = document.getElementById('receiptPreviewImg');
         const receiptFileName = document.getElementById('receiptFileName');
+        const receiptRequiredHint = document.getElementById('receiptRequiredHint');
+        const btnSubmitPayment = document.getElementById('btnSubmitPayment');
+
+        function syncPaymentSubmitState() {
+          const hasReceipt = Boolean(receiptInput && receiptInput.files && receiptInput.files.length > 0);
+          if (btnSubmitPayment) {
+            btnSubmitPayment.disabled = !hasReceipt;
+            btnSubmitPayment.style.opacity = hasReceipt ? '1' : '0.45';
+            btnSubmitPayment.style.cursor = hasReceipt ? 'pointer' : 'not-allowed';
+          }
+          if (receiptRequiredHint) {
+            receiptRequiredHint.style.display = hasReceipt ? 'none' : 'block';
+          }
+        }
+        syncPaymentSubmitState();
 
         receiptInput.addEventListener('change', function () {
           if (this.files && this.files[0]) {
             const file = this.files[0];
+            const dropzoneEl = document.getElementById('dropzoneArea');
+            if (dropzoneEl) dropzoneEl.style.borderColor = '';
             const reader = new FileReader();
             reader.onload = function (e) {
               receiptPreviewImg.src = e.target.result;
@@ -1690,6 +1711,7 @@
             };
             reader.readAsDataURL(file);
           }
+          syncPaymentSubmitState();
         });
 
         window.removeReceiptFile = function () {
@@ -1697,10 +1719,10 @@
           receiptPreviewImg.src = '';
           dropzonePrompt.style.display = 'block';
           receiptPreviewBox.style.display = 'none';
+          syncPaymentSubmitState();
         };
 
         // Submit Pembayaran DP ke Database
-        const btnSubmitPayment = document.getElementById('btnSubmitPayment');
         btnSubmitPayment.addEventListener('click', async function () {
           const clientName = document.getElementById('bk-name').value.trim();
           const clientPhone = document.getElementById('bk-phone').value.trim();
@@ -1710,11 +1732,16 @@
             return;
           }
 
+          const dropzoneArea = document.getElementById('dropzoneArea');
           if (!receiptInput.files || receiptInput.files.length === 0) {
-            if (!confirm('Anda belum melampirkan foto struk/screenshot transfer DP. Tetap kirim reservasi?')) {
-              return;
+            if (dropzoneArea) {
+              dropzoneArea.style.borderColor = '#a82323';
+              dropzoneArea.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
+            alert('Mohon unggah foto struk / screenshot bukti pembayaran DP terlebih dahulu sebelum menyelesaikan reservasi.');
+            return;
           }
+          if (dropzoneArea) dropzoneArea.style.borderColor = '';
 
           const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
           const formData = new FormData();
@@ -1757,8 +1784,8 @@
             const result = await response.json();
             if (!response.ok) {
               alert(result.message || 'Gagal menyimpan reservasi. Periksa kembali data Anda.');
-              btnSubmitPayment.disabled = false;
               btnSubmitPayment.innerHTML = 'Kirim Bukti DP &amp; Selesaikan Reservasi &rarr;';
+              syncPaymentSubmitState();
               return;
             }
 
@@ -1766,8 +1793,8 @@
             location.href = "{{ url('/katalog') }}";
           } catch (error) {
             alert('Terjadi kesalahan koneksi saat menyimpan reservasi.');
-            btnSubmitPayment.disabled = false;
             btnSubmitPayment.innerHTML = 'Kirim Bukti DP &amp; Selesaikan Reservasi &rarr;';
+            syncPaymentSubmitState();
           }
         });
 

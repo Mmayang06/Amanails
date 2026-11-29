@@ -29,6 +29,8 @@ class Appointment extends Model
         'dp_payment_method',
         'dp_payment_proof',
         'dp_status',
+        'dp_verified_by',
+        'dp_verified_at',
         'initial_total',
         'addons_total',
         'final_total',
@@ -43,11 +45,23 @@ class Appointment extends Model
         'appointment_date' => 'date',
         'guests' => 'integer',
         'dp_amount' => 'integer',
+        'dp_verified_at' => 'datetime',
         'initial_total' => 'integer',
         'addons_total' => 'integer',
         'final_total' => 'integer',
         'total_duration' => 'integer',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $appointment): void {
+            // Booking baru yang statusnya masih Menunggu belum diverifikasi admin,
+            // sehingga default dp_status dipaksa 'pending' sampai admin menyetujui.
+            if ($appointment->status === 'Menunggu' && empty($appointment->dp_verified_at)) {
+                $appointment->dp_status = 'pending';
+            }
+        });
+    }
 
     public function user(): BelongsTo
     {
@@ -57,6 +71,11 @@ class Appointment extends Model
     public function artist(): BelongsTo
     {
         return $this->belongsTo(User::class, 'artist_id');
+    }
+
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'dp_verified_by');
     }
 
     public function items(): HasMany

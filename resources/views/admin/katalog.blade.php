@@ -29,7 +29,7 @@
         <nav class="lq-nav-desktop" aria-label="Navigasi Admin">
           <ul class="lq-nav-links">
             <li><a href="{{ url('/admin/dashboard') }}">Appointment</a></li>
-            <li><a href="{{ url('/admin/pembayaran') }}">Pembayaran</a></li>
+            <li><a href="{{ url('/admin/pembayaran') }}">Pembayaran <span class="adm-nav-badge {{ ($pendingPembayaranCount ?? 0) === 0 ? 'is-zero' : '' }}">{{ $pendingPembayaranCount ?? 0 }}</span></a></li>
             <li><a href="{{ url('/admin/cuti') }}">Approve Cuti <span class="adm-nav-badge {{ ($pendingCutiCount ?? 0) === 0 ? 'is-zero' : '' }}">{{ $pendingCutiCount ?? 0 }}</span></a></li>
             <li><a href="{{ url('/admin/katalog') }}" class="is-active">Katalog</a></li>
           </ul>
