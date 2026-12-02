@@ -21,22 +21,11 @@ class TerapisController extends Controller
      */
     public function dashboard()
     {
-        $user = Auth::user();
-        $isArtist = $user && $user->role === 'nail_artist';
-
-        $terapis = [
-            'nama' => $isArtist ? $user->name : 'Mia Alvarez',
-            'role' => $isArtist ? 'Nail Artist' : 'Nail Art Lead & Senior Technician',
-            'spesialisasi' => ($isArtist && $user->specialty) ? $user->specialty : 'Freehand Florals, Chrome & Micro-Detailing',
-            'foto' => asset(($isArtist && $user->avatar) ? $user->avatar : 'img/tech-1.jpg'),
-            'rating' => '4.95',
-            'total_ulasan' => 148,
-            'status' => 'Tersedia', // Tersedia, Sedang Melayani, Istirahat
-            'bergabung_sejak' => 'Maret 2021',
-            'meja_kerja' => 'Station 01',
-        ];
-
         $today = Carbon::today()->toDateString();
+        $artist = $this->resolveCurrentArtist();
+        $artistName = $artist?->name ?? 'Aurel';
+
+        $terapis = $this->buildTerapisProfile($artist, $today);
 
         // Ambil semua appointment dari database
         $allAppointments = Appointment::with(['items', 'artist'])
@@ -117,9 +106,6 @@ class TerapisController extends Controller
             'estimasi_komisi_mingguan' => 'Rp '.number_format((int) $allAppointments->sum('final_total'), 0, ',', '.'),
         ];
 
-        $artist = $this->resolveCurrentArtist();
-        $artistName = $artist?->name ?? 'Aurel';
-
         // Data Kuota & Riwayat Pengajuan Cuti Terapis dari Database
         $dataCuti = $this->buildDataCuti($artist, $artistName);
         $cutiByDate = LeaveRequest::approvedLeavesByDate(null, $artist);
@@ -165,6 +151,27 @@ class TerapisController extends Controller
     }
 
     /**
+     * Susun profil terapis dari tabel users & status cuti hari ini di database.
+     *
+     * @return array<string, string>
+     */
+    private function buildTerapisProfile(?User $artist, string $today): array
+    {
+        $isOnLeaveToday = $artist ? LeaveRequest::isArtistOnLeave($artist, $today) : false;
+        $joinedDate = $artist?->joined_at ?? $artist?->created_at;
+
+        return [
+            'nama' => $artist?->name ?? 'Aurel',
+            'role' => $artist?->role === 'admin' ? 'Nail Art Lead & Senior Technician' : 'Nail Artist',
+            'spesialisasi' => $artist?->specialty ?: 'Freehand Florals, Chrome & Micro-Detailing',
+            'foto' => asset($artist?->avatar ?: 'img/tech-1.jpg'),
+            'status' => $isOnLeaveToday ? 'Sedang Cuti' : 'Tersedia',
+            'bergabung_sejak' => $joinedDate ? $joinedDate->format('F Y') : Carbon::today()->format('F Y'),
+            'meja_kerja' => $artist?->station ?: 'Station 01',
+        ];
+    }
+
+    /**
      * Halaman Khusus Lookbook Karya Terapis (Galeri Lengkap Hasil Nail Art).
      */
     public function karya()
@@ -172,15 +179,7 @@ class TerapisController extends Controller
         $artist = $this->resolveCurrentArtist();
         $artistName = $artist?->name ?? 'Aurel';
 
-        $terapis = [
-            'nama' => $artistName,
-            'role' => 'Nail Artist',
-            'spesialisasi' => $artist?->specialty ?? 'Freehand Florals, Chrome & Micro-Detailing',
-            'rating' => '4.95',
-            'total_ulasan' => 148,
-            'status' => 'Tersedia',
-            'meja_kerja' => 'Station 01',
-        ];
+        $terapis = $this->buildTerapisProfile($artist, Carbon::today()->toDateString());
 
         $karyaTerapis = Service::where('is_active', true)
             ->where('service_type', 'catalog')
@@ -413,11 +412,7 @@ class TerapisController extends Controller
         $artist = $this->resolveCurrentArtist();
         $artistName = $artist?->name ?? 'Aurel';
 
-        $terapis = [
-            'nama' => $artistName,
-            'role' => 'Nail Artist',
-            'meja_kerja' => 'Station 01',
-        ];
+        $terapis = $this->buildTerapisProfile($artist, Carbon::today()->toDateString());
 
         $dataCuti = $this->buildDataCuti($artist, $artistName);
 
@@ -474,18 +469,27 @@ class TerapisController extends Controller
             'service_id' => ['nullable', 'integer', 'exists:services,id'],
             'item_name' => ['required_without:service_id', 'nullable', 'string', 'max:255'],
             'price' => ['required_without:service_id', 'nullable', 'integer', 'min:0'],
+            'quantity' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'guest_label' => ['nullable', 'string', 'max:100'],
         ]);
+
+        $qty = max(1, (int) ($validated['quantity'] ?? 1));
 
         if (! empty($validated['service_id'])) {
             $service = Service::findOrFail($validated['service_id']);
-            $name = $service->name;
-            $price = $service->price;
-            $duration = $service->duration;
+            $unit = $service->unit ?: 'Jari';
+            $unitPrice = isset($validated['price']) ? (int) $validated['price'] : $service->price;
+            $guestSuffix = ! empty($validated['guest_label']) ? ' - '.$validated['guest_label'] : '';
+            $name = $service->name.' ('.$qty.' '.$unit.$guestSuffix.')';
+            $price = $unitPrice * $qty;
+            $duration = $service->duration * $qty;
             $serviceId = $service->id;
         } else {
+            $unit = 'x';
+            $unitPrice = (int) $validated['price'];
             $name = (string) $validated['item_name'];
-            $price = (int) $validated['price'];
-            $duration = 15;
+            $price = $unitPrice * $qty;
+            $duration = 15 * $qty;
             $serviceId = null;
         }
 
@@ -507,6 +511,9 @@ class TerapisController extends Controller
                 'id' => $item->id,
                 'nama' => $item->item_name,
                 'harga' => $item->price,
+                'unit_price' => $unitPrice,
+                'quantity' => $qty,
+                'unit' => $unit,
             ],
             'initial_total' => $appointment->initial_total,
             'addons_total' => $appointment->addons_total,

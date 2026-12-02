@@ -51,9 +51,14 @@
         <!-- Banner Profil Terapis (Sesuai Kartu Unggulan Template .lq-pkg-card.is-featured) -->
         <div class="lq-pkg-card is-featured mb-4" style="transform: none; padding: 2.2rem 2.4rem;">
           <div class="mb-2">
-            <span class="lq-pkg-tag" style="position: static; display: inline-block; margin-bottom: 0.45rem; font-size: 0.62rem;">
-              {{ $terapis['meja_kerja'] }}
-            </span>
+            <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+              <span class="lq-pkg-tag" style="position: static; display: inline-block; font-size: 0.62rem;">
+                {{ $terapis['meja_kerja'] }}
+              </span>
+              <span class="lq-pkg-tag" style="position: static; display: inline-block; font-size: 0.62rem; {{ $terapis['status'] === 'Sedang Cuti' ? 'background: #c62828; color: #fff;' : 'background: #27ae60; color: #fff;' }}">
+                {{ $terapis['status'] }}
+              </span>
+            </div>
             <h2 style="color: #fff; font-size: 1.85rem; margin-bottom: 0.2rem; font-family: var(--lq-serif);">
               Selamat Bekerja, {{ $terapis['nama'] }}!
             </h2>
@@ -632,27 +637,37 @@
               </div>
 
               <!-- Input Tambah Item Ekstra -->
-              <div class="row g-2 align-items-center mb-2">
+              <div class="row g-2 align-items-end mb-2">
                 <div class="col-sm" id="kasirAddonSelectCol">
+                  <label for="kasirPresetAddon" style="font-size: 0.72rem; color: var(--lq-mauve); margin-bottom: 2px;">Pilih Tambahan Layanan</label>
                   <select class="lq-select" id="kasirPresetAddon" style="font-size: 0.82rem; padding: 0.45rem 0.65rem;">
-                    <option value="" disabled selected>Pilih Tambahan Hari-H (Manik-manik, dll)...</option>
+                    <option value="" disabled selected>Pilih Tambahan Hari-H (Pricelist Per Jari / Pcs)...</option>
                     @foreach($addonServices as $addon)
-                      <option value="{{ $addon->id }}" data-name="{{ $addon->name }}" data-price="{{ $addon->price }}">
-                        {{ $addon->name }} (+Rp {{ number_format($addon->price, 0, ',', '.') }})
+                      <option value="{{ $addon->id }}" data-name="{{ $addon->name }}" data-price="{{ $addon->price }}" data-max-price="{{ $addon->max_price ?? '' }}" data-unit="{{ $addon->unit ?: 'Jari' }}">
+                        {{ $addon->name }} (+{{ $addon->formatted_addon_price }})
                       </option>
                     @endforeach
-                    <option value="custom" data-price="0">+ Input Custom Tambahan Lainnya...</option>
+                    <option value="custom" data-price="0" data-unit="Jari">+ Input Custom Tambahan Lainnya...</option>
                   </select>
                 </div>
-                <div class="col-sm-3" id="kasirAddonGuestCol" style="display: none;">
+                <div class="col-6 col-sm-3" id="kasirAddonQtyCol">
+                  <label for="kasirAddonQty" id="kasirAddonQtyLabel" style="font-size: 0.72rem; color: var(--lq-mauve); margin-bottom: 2px;">Berapa Jari?</label>
+                  <div class="input-group input-group-sm">
+                    <input type="number" class="lq-input form-control" id="kasirAddonQty" min="1" max="50" value="1" style="font-size: 0.82rem; padding: 0.45rem 0.55rem;">
+                    <span class="input-group-text" id="kasirAddonUnitBadge" style="font-size: 0.75rem; background: var(--lq-cream-2); color: var(--lq-plum); border-color: var(--lq-line-soft);">Jari</span>
+                  </div>
+                </div>
+                <div class="col-6 col-sm-3" id="kasirAddonGuestCol" style="display: none;">
+                  <label for="kasirAddonGuestSelect" style="font-size: 0.72rem; color: var(--lq-mauve); margin-bottom: 2px;">Untuk Siapa?</label>
                   <select class="lq-select" id="kasirAddonGuestSelect" style="font-size: 0.82rem; padding: 0.45rem 0.55rem;">
                     <option value="1">Untuk: 1 Orang</option>
                   </select>
                 </div>
-                <div class="col-sm-3" id="kasirCustomPriceCol" style="display: none;">
+                <div class="col-6 col-sm-3" id="kasirCustomPriceCol" style="display: none;">
+                  <label for="kasirCustomPrice" id="kasirCustomPriceLabel" style="font-size: 0.72rem; color: var(--lq-mauve); margin-bottom: 2px;">Harga Satuan (Rp)</label>
                   <input type="number" class="lq-input" id="kasirCustomPrice" placeholder="Harga (Rp)" style="font-size: 0.82rem; padding: 0.45rem 0.65rem;">
                 </div>
-                <div class="col-sm-2">
+                <div class="col-6 col-sm-2">
                   <button type="button" class="lq-btn lq-btn-primary lq-btn-block" id="btnKasirAddService" style="padding: 0.45rem 0.65rem; font-size: 0.8rem;">
                     + Tambah
                   </button>
@@ -1135,18 +1150,20 @@
           currentAddons.forEach(function(item, idx) {
             var qty = Math.max(1, parseInt(item.qty, 10) || 1);
             var unitPrice = parseInt(item.price, 10) || 0;
+            var unitLabel = item.unit || 'x';
             var lineTotal = unitPrice * qty;
             var guestTag = item.guestLabel ? ' <span class="badge" style="background: var(--lq-cream-2); color: var(--lq-plum); font-size: 0.68rem; font-weight: 500;">' + item.guestLabel + '</span>' : '';
+            var qtyDisplay = unitLabel === 'x' ? (qty + 'x') : (qty + ' ' + unitLabel);
 
             var li = document.createElement('li');
             li.className = 'd-flex justify-content-between align-items-center py-1 flex-wrap gap-1';
             li.style.borderBottom = '1px dashed var(--lq-line-soft)';
             li.style.fontSize = '0.82rem';
-            li.innerHTML = '<span>+ ' + item.name + guestTag + '</span>' +
+            li.innerHTML = '<span>+ ' + item.name + ' <small style="color: var(--lq-mauve);">(' + formatRupiahKasir(unitPrice) + ' / ' + (unitLabel === 'x' ? 'item' : unitLabel) + ')</small>' + guestTag + '</span>' +
                            '<div class="d-flex align-items-center">' +
                            '  <div class="d-inline-flex align-items-center me-2" style="border: 1px solid var(--lq-line-soft); border-radius: 5px; background: var(--lq-cream);">' +
                            '    <button type="button" class="btn btn-sm py-0 px-1" onclick="ubahQtyAddon(' + idx + ', -1)" style="border: none; font-size: 0.78rem; color: var(--lq-plum);">-</button>' +
-                           '    <span style="font-size: 0.74rem; padding: 0 4px; color: var(--lq-ink);">' + qty + 'x</span>' +
+                           '    <span style="font-size: 0.74rem; padding: 0 5px; color: var(--lq-ink);">' + qtyDisplay + '</span>' +
                            '    <button type="button" class="btn btn-sm py-0 px-1" onclick="ubahQtyAddon(' + idx + ', 1)" style="border: none; font-size: 0.78rem; color: var(--lq-plum);">+</button>' +
                            '  </div>' +
                            '  <strong style="color:var(--lq-rose-deep); margin-right:8px;">' + formatRupiahKasir(lineTotal) + '</strong>' +
@@ -1317,8 +1334,37 @@
       if (selectAddon) {
         selectAddon.addEventListener('change', function() {
           var priceCol = document.getElementById('kasirCustomPriceCol');
+          var priceInput = document.getElementById('kasirCustomPrice');
+          var priceLabel = document.getElementById('kasirCustomPriceLabel');
+          var qtyLabel = document.getElementById('kasirAddonQtyLabel');
+          var unitBadge = document.getElementById('kasirAddonUnitBadge');
+
+          var opt = this.options[this.selectedIndex];
+          var unit = opt ? (opt.getAttribute('data-unit') || 'Jari') : 'Jari';
+          var minPrice = opt ? (parseInt(opt.getAttribute('data-price'), 10) || 0) : 0;
+          var maxPrice = opt ? (parseInt(opt.getAttribute('data-max-price'), 10) || 0) : 0;
+
+          if (qtyLabel) qtyLabel.textContent = 'Berapa ' + unit + '?';
+          if (unitBadge) unitBadge.textContent = unit;
+
           if (this.value === 'custom') {
             priceCol.style.display = 'block';
+            if (priceLabel) priceLabel.textContent = 'Harga Satuan (Rp)';
+            if (priceInput) {
+              priceInput.value = '';
+              priceInput.removeAttribute('min');
+              priceInput.removeAttribute('max');
+              priceInput.placeholder = 'Harga (Rp)';
+            }
+          } else if (maxPrice > minPrice) {
+            priceCol.style.display = 'block';
+            if (priceLabel) priceLabel.textContent = 'Harga / ' + unit + ' (' + formatRupiahKasir(minPrice) + ' - ' + formatRupiahKasir(maxPrice) + ')';
+            if (priceInput) {
+              priceInput.value = minPrice;
+              priceInput.min = minPrice;
+              priceInput.max = maxPrice;
+              priceInput.placeholder = minPrice + ' - ' + maxPrice;
+            }
           } else {
             priceCol.style.display = 'none';
           }
@@ -1331,45 +1377,58 @@
           var select = document.getElementById('kasirPresetAddon');
           var val = select.value;
           if (!val) {
-            alert('Silakan pilih jenis tambahan hari-h (manik-manik, dll) terlebih dahulu.');
+            alert('Silakan pilih jenis tambahan hari-h terlebih dahulu.');
             return;
           }
 
+          var qtyInput = document.getElementById('kasirAddonQty');
+          var fingerQty = Math.max(1, parseInt(qtyInput ? qtyInput.value : '1', 10) || 1);
           var payload = {};
           var name = '';
           var price = 0;
-          var addonQty = 1;
+          var unit = 'Jari';
           var guestLabel = '';
 
           if (currentGuests > 1) {
             var guestSel = document.getElementById('kasirAddonGuestSelect');
             var guestVal = guestSel ? guestSel.value : '1';
             if (guestVal === 'all') {
-              addonQty = currentGuests;
               guestLabel = 'Semua (' + currentGuests + ' Orang)';
             } else if (guestVal && guestVal !== '1') {
-              addonQty = 1;
               guestLabel = guestVal;
             }
           }
 
           if (val === 'custom') {
-            var customInput = prompt('Masukkan nama item tambahan / manik-manik:', 'Aksesoris Manik-manik Charm');
+            var customInput = prompt('Masukkan nama item tambahan:', 'Aksesoris Tambahan');
             if (!customInput) return;
             name = customInput;
-            price = parseInt(document.getElementById('kasirCustomPrice').value, 10) || 25000;
-            var dbItemName = (addonQty > 1 || guestLabel) ? (name + ' (' + addonQty + 'x' + (guestLabel ? ' - ' + guestLabel : '') + ')') : name;
-            payload = { item_name: dbItemName, price: price * addonQty };
+            unit = 'Jari';
+            price = parseInt(document.getElementById('kasirCustomPrice').value, 10) || 5000;
+            var dbItemName = name + ' (' + fingerQty + ' ' + unit + (guestLabel ? ' - ' + guestLabel : '') + ')';
+            payload = { item_name: dbItemName, price: price, quantity: fingerQty };
           } else {
             var opt = select.options[select.selectedIndex];
             name = opt.getAttribute('data-name') || opt.textContent;
+            unit = opt.getAttribute('data-unit') || 'Jari';
             price = parseInt(opt.getAttribute('data-price'), 10) || 0;
-            if (addonQty > 1 || guestLabel) {
-              var dbLabel = name + ' (' + addonQty + 'x' + (guestLabel ? ' - ' + guestLabel : '') + ')';
-              payload = { item_name: dbLabel, price: price * addonQty };
-            } else {
-              payload = { service_id: parseInt(val, 10) };
+            var maxPrice = parseInt(opt.getAttribute('data-max-price'), 10) || 0;
+
+            if (maxPrice > price) {
+              var chosenPrice = parseInt(document.getElementById('kasirCustomPrice').value, 10) || price;
+              if (chosenPrice < price || chosenPrice > maxPrice) {
+                alert('Harga satuan untuk ' + name + ' harus antara ' + formatRupiahKasir(price) + ' hingga ' + formatRupiahKasir(maxPrice) + '.');
+                return;
+              }
+              price = chosenPrice;
             }
+
+            payload = {
+              service_id: parseInt(val, 10),
+              quantity: fingerQty,
+              price: price,
+              guest_label: guestLabel || null
+            };
           }
 
           if (currentActiveAppt && currentActiveAppt.db_id) {
@@ -1386,18 +1445,19 @@
               });
               if (res.ok) {
                 var data = await res.json();
-                currentAddons.push({ id: data.item.id, name: name, price: price, qty: addonQty, guestLabel: guestLabel });
+                currentAddons.push({ id: data.item.id, name: name, price: price, qty: fingerQty, unit: unit, guestLabel: guestLabel });
               } else {
-                currentAddons.push({ name: name, price: price, qty: addonQty, guestLabel: guestLabel });
+                currentAddons.push({ name: name, price: price, qty: fingerQty, unit: unit, guestLabel: guestLabel });
               }
             } catch (e) {
-              currentAddons.push({ name: name, price: price, qty: addonQty, guestLabel: guestLabel });
+              currentAddons.push({ name: name, price: price, qty: fingerQty, unit: unit, guestLabel: guestLabel });
             }
           } else {
-            currentAddons.push({ name: name, price: price, qty: addonQty, guestLabel: guestLabel });
+            currentAddons.push({ name: name, price: price, qty: fingerQty, unit: unit, guestLabel: guestLabel });
           }
 
           select.selectedIndex = 0;
+          if (qtyInput) qtyInput.value = 1;
           document.getElementById('kasirCustomPriceCol').style.display = 'none';
           renderKasirAddons();
         });

@@ -195,6 +195,51 @@
             </div>
           </div>
 
+          <!-- Pricelist Tambahan & Nail Art Per Jari / Pcs (Dari Database) -->
+          <div class="lq-menu-group reveal lq-mb-0" style="margin-top: 3rem;">
+            <h3><span class="lq-menu-ico" aria-hidden="true">&#10047;</span> Pricelist Tambahan Layanan &amp; Nail Art (Per Jari / Pcs)</h3>
+            <p class="lq-menu-note">Harga transparan dalam Rupiah per jari atau per pcs &mdash; dapat ditambahkan langsung saat sesi perawatan bersama terapis.</p>
+            <div class="row gx-5">
+              @php
+                $addonHalf = (int) ceil($addonPricelist->count() / 2);
+                $addonLeft = $addonPricelist->slice(0, $addonHalf);
+                $addonRight = $addonPricelist->slice($addonHalf);
+              @endphp
+              <div class="col-lg-6">
+                <ul class="lq-menu-list">
+                  @foreach($addonLeft as $addon)
+                    <li class="lq-menu-item">
+                      <span class="lq-menu-name">
+                        {{ $addon->name }}
+                        @if($addon->description)
+                          <span class="lq-menu-desc">{{ $addon->description }}</span>
+                        @endif
+                      </span>
+                      <span class="lq-menu-dots" aria-hidden="true"></span>
+                      <span class="lq-menu-price">{{ $addon->formatted_addon_price }}</span>
+                    </li>
+                  @endforeach
+                </ul>
+              </div>
+              <div class="col-lg-6">
+                <ul class="lq-menu-list">
+                  @foreach($addonRight as $addon)
+                    <li class="lq-menu-item">
+                      <span class="lq-menu-name">
+                        {{ $addon->name }}
+                        @if($addon->description)
+                          <span class="lq-menu-desc">{{ $addon->description }}</span>
+                        @endif
+                      </span>
+                      <span class="lq-menu-dots" aria-hidden="true"></span>
+                      <span class="lq-menu-price">{{ $addon->formatted_addon_price }}</span>
+                    </li>
+                  @endforeach
+                </ul>
+              </div>
+            </div>
+          </div>
+
           <p class="text-center reveal" style="margin-top:3rem;color:var(--lq-mauve-soft);font-size:.9rem;max-width:60ch;margin-left:auto;margin-right:auto">
             Semua layanan sudah termasuk sterilisasi peralatan, konsultasi kesehatan kuku, dan perawatan tangan khas kami. Harga nail art akan dikonfirmasi terlebih dahulu bersama terapis Anda sebelum proses dimulai.
           </p>

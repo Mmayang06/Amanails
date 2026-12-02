@@ -18,9 +18,7 @@ Route::get('/profile', [BuyerController::class, 'profile'])->middleware('auth')-
 Route::patch('/profile', [BuyerController::class, 'updateProfile'])->middleware('auth')->name('buyer.profile.update');
 
 // Halaman Template Asli (Menu Lengkap & Showcase)
-Route::get('/services', function () {
-    return view('buyer.services');
-})->name('services');
+Route::get('/services', [BuyerController::class, 'services'])->name('services');
 
 // Auth Routes
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');

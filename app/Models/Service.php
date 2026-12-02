@@ -15,6 +15,8 @@ class Service extends Model
         'category_label',
         'service_type',
         'price',
+        'max_price',
+        'unit',
         'duration',
         'nail_shape',
         'image',
@@ -27,10 +29,28 @@ class Service extends Model
 
     protected $casts = [
         'price' => 'integer',
+        'max_price' => 'integer',
         'duration' => 'integer',
         'likes' => 'integer',
         'is_active' => 'boolean',
     ];
+
+    /**
+     * Format harga pricelist dalam Rupiah (termasuk rentang harga jika ada) dan satuan Jari/Pcs.
+     */
+    public function getFormattedAddonPriceAttribute(): string
+    {
+        $unitLabel = $this->unit ?: 'Jari';
+        $minFormatted = 'Rp '.number_format($this->price, 0, ',', '.');
+
+        if ($this->max_price && $this->max_price > $this->price) {
+            $maxFormatted = 'Rp '.number_format($this->max_price, 0, ',', '.');
+
+            return $minFormatted.' - '.$maxFormatted.' / '.$unitLabel;
+        }
+
+        return $minFormatted.' / '.$unitLabel;
+    }
 
     /**
      * Accessor URL gambar melalui storage link.

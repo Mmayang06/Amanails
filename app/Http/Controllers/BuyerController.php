@@ -456,6 +456,19 @@ class BuyerController extends Controller
     }
 
     /**
+     * Halaman Daftar Layanan & Pricelist lengkap untuk konsumen.
+     */
+    public function services(): View
+    {
+        $addonPricelist = Service::where('is_active', true)
+            ->where('service_type', 'addon')
+            ->orderBy('id')
+            ->get();
+
+        return view('buyer.services', compact('addonPricelist'));
+    }
+
+    /**
      * Halaman Bantuan / FAQ Buyer.
      */
     public function bantuan(): View

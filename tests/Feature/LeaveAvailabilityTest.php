@@ -156,4 +156,40 @@ class LeaveAvailabilityTest extends TestCase
         $this->assertArrayHasKey($startDate, $adminCutiByDate);
         $this->assertSame('Aurel', $adminCutiByDate[$startDate][0]['artist_name']);
     }
+
+    public function test_terapis_profile_reads_station_joined_at_and_leave_status_from_database(): void
+    {
+        $artist = User::factory()->create([
+            'name' => 'Mayang',
+            'role' => 'nail_artist',
+            'station' => 'Station 02',
+            'joined_at' => '2022-06-15',
+        ]);
+
+        // Tidak sedang cuti hari ini -> status Tersedia
+        $response = $this->actingAs($artist)->get(route('terapis.dashboard'));
+        $response->assertOk();
+        $terapis = $response->viewData('terapis');
+        $this->assertSame('Station 02', $terapis['meja_kerja']);
+        $this->assertSame('June 2022', $terapis['bergabung_sejak']);
+        $this->assertSame('Tersedia', $terapis['status']);
+        $this->assertArrayNotHasKey('rating', $terapis);
+        $this->assertArrayNotHasKey('total_ulasan', $terapis);
+
+        // Sedang cuti disetujui hari ini -> status Sedang Cuti
+        LeaveRequest::create([
+            'user_id' => $artist->id,
+            'artist_name' => 'Mayang',
+            'leave_type' => 'Izin Sakit',
+            'start_date' => Carbon::today()->toDateString(),
+            'end_date' => Carbon::today()->toDateString(),
+            'duration_days' => 1,
+            'reason' => 'Demam',
+            'status' => 'disetujui',
+        ]);
+
+        $onLeaveResponse = $this->actingAs($artist)->get(route('terapis.dashboard'));
+        $onLeaveResponse->assertOk();
+        $this->assertSame('Sedang Cuti', $onLeaveResponse->viewData('terapis')['status']);
+    }
 }
