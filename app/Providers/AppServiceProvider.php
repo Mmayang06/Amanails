@@ -32,6 +32,9 @@ class AppServiceProvider extends ServiceProvider
                     $pendingCutiCount = LeaveRequest::where('status', 'menunggu')->count();
                 }
                 if (Schema::hasTable('appointments')) {
+                    if (Schema::hasColumn('appointments', 'dp_expires_at')) {
+                        Appointment::expireOverduePending();
+                    }
                     $pendingPembayaranCount = Appointment::where(function ($q): void {
                         $q->where('dp_status', 'pending')
                             ->orWhereNull('dp_status')

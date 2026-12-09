@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Appointment;
 use App\Models\LeaveRequest;
 use App\Models\Service;
+use App\Services\MidtransService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -70,72 +71,136 @@ class AdminController extends Controller
     }
 
     /**
-     * Tampilkan halaman persetujuan & verifikasi pembayaran DP buyer.
+     * Tampilkan halaman monitoring & rekonsiliasi pembayaran DP (Midtrans & manual).
      */
-    public function pembayaran(): View
+    public function pembayaran(MidtransService $midtrans): View
     {
+        Appointment::expireOverduePending();
+
         $appointments = Appointment::with(['items', 'artist', 'user'])
-            ->orderByRaw("CASE dp_status WHEN 'pending' THEN 0 WHEN 'verified' THEN 1 ELSE 2 END")
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->get();
 
-        $pembayaranList = $appointments->map(function (Appointment $appt): array {
-            $nonAddonNames = $appt->items
-                ->where('is_addon', false)
-                ->pluck('item_name')
-                ->implode(' + ');
-
-            $methodLabel = match ($appt->dp_payment_method) {
-                'qris' => 'QRIS Amanails',
-                'bank_transfer' => 'Transfer Bank',
-                default => strtoupper((string) ($appt->dp_payment_method ?: '-')),
-            };
-
-            $dpStatus = $appt->dp_status ?: 'pending';
-
-            return [
-                'id' => $appt->id,
-                'booking_code' => $appt->booking_code,
-                'tanggal' => $appt->appointment_date->format('d M Y'),
-                'tanggal_raw' => $appt->appointment_date->toDateString(),
-                'jam' => $appt->time_slot,
-                'pelanggan' => $appt->client_name,
-                'telepon' => $appt->client_phone,
-                'tipe_klien' => $appt->client_type,
-                'email' => $appt->user?->email ?? '-',
-                'artist' => $appt->artist?->name ?? 'Aurel',
-                'station' => $appt->station,
-                'layanan' => $nonAddonNames !== '' ? $nonAddonNames : 'Perawatan Studio',
-                'items' => $appt->items->map(fn ($i) => [
-                    'name' => $i->item_name,
-                    'type' => $i->item_type,
-                    'price' => $i->price,
-                    'is_addon' => (bool) $i->is_addon,
-                ])->values()->all(),
-                'dp_amount' => $appt->dp_amount,
-                'initial_total' => $appt->initial_total,
-                'addons_total' => $appt->addons_total,
-                'final_total' => $appt->final_total,
-                'sisa_tagihan' => max(0, $appt->final_total - $appt->dp_amount),
-                'dp_payment_method' => $appt->dp_payment_method,
-                'dp_payment_method_label' => $methodLabel,
-                'dp_proof_url' => $appt->dp_proof_url,
-                'has_proof' => ! empty($appt->dp_payment_proof),
-                'dp_status' => $dpStatus,
-                'status' => $appt->status,
-                'notes' => $appt->notes,
-                'created_at' => $appt->created_at?->format('d M Y, H:i') ?? '-',
-            ];
-        })->values()->all();
+        $pembayaranList = $appointments->map(fn (Appointment $appt): array => $this->formatPembayaranItem($appt))->values()->all();
 
         $stats = [
             'total' => count($pembayaranList),
             'pending' => collect($pembayaranList)->where('dp_status', 'pending')->count(),
             'verified' => collect($pembayaranList)->where('dp_status', 'verified')->count(),
-            'rejected' => collect($pembayaranList)->where('dp_status', 'rejected')->count(),
+            'rejected' => collect($pembayaranList)->whereIn('dp_status', ['rejected', 'expired'])->count(),
+            'verified_dp_sum' => (int) collect($pembayaranList)->where('dp_status', 'verified')->sum('dp_amount'),
         ];
 
-        return view('admin.pembayaran', compact('pembayaranList', 'stats'));
+        $midtransConfigured = $midtrans->isConfigured();
+
+        return view('admin.pembayaran', compact('pembayaranList', 'stats', 'midtransConfigured'));
+    }
+
+    /**
+     * Format satu appointment untuk payload tabel & modal halaman pembayaran admin.
+     */
+    private function formatPembayaranItem(Appointment $appt): array
+    {
+        $nonAddonNames = $appt->items
+            ->where('is_addon', false)
+            ->pluck('item_name')
+            ->implode(' + ');
+
+        $paymentSource = $appt->payment_source ?: ($appt->midtrans_order_id ? 'midtrans' : 'manual');
+        $rawMethod = $appt->midtrans_payment_type ?: $appt->dp_payment_method;
+
+        $methodLabel = match ($rawMethod) {
+            'qris' => $paymentSource === 'midtrans' ? 'QRIS (Midtrans)' : 'QRIS Amanails',
+            'bank_transfer' => $paymentSource === 'midtrans' ? 'Transfer Bank (VA Midtrans)' : 'Transfer Bank',
+            'gopay' => 'GoPay (Midtrans)',
+            'shopeepay' => 'ShopeePay (Midtrans)',
+            'cstore' => 'Gerai Retail (Midtrans)',
+            'credit_card' => 'Kartu Kredit/Debit (Midtrans)',
+            'echannel' => 'Mandiri Bill (Midtrans)',
+            'midtrans' => 'Midtrans Snap',
+            default => strtoupper((string) ($rawMethod ?: ($paymentSource === 'midtrans' ? 'Midtrans Snap' : '-'))),
+        };
+
+        $dpStatus = $appt->dp_status ?: 'pending';
+        $paidAt = $appt->dp_paid_at ?? $appt->dp_verified_at;
+
+        return [
+            'id' => $appt->id,
+            'booking_code' => $appt->booking_code,
+            'tanggal' => $appt->appointment_date->format('d M Y'),
+            'tanggal_raw' => $appt->appointment_date->toDateString(),
+            'jam' => $appt->time_slot,
+            'pelanggan' => $appt->client_name,
+            'telepon' => $appt->client_phone,
+            'tipe_klien' => $appt->client_type,
+            'email' => $appt->user?->email ?? '-',
+            'artist' => $appt->artist?->name ?? 'Aurel',
+            'station' => $appt->station,
+            'layanan' => $nonAddonNames !== '' ? $nonAddonNames : 'Perawatan Studio',
+            'items' => $appt->items->map(fn ($i) => [
+                'name' => $i->item_name,
+                'type' => $i->item_type,
+                'price' => $i->price,
+                'is_addon' => (bool) $i->is_addon,
+            ])->values()->all(),
+            'dp_amount' => $appt->dp_amount,
+            'initial_total' => $appt->initial_total,
+            'addons_total' => $appt->addons_total,
+            'final_total' => $appt->final_total,
+            'sisa_tagihan' => max(0, $appt->final_total - $appt->dp_amount),
+            'dp_payment_method' => $rawMethod,
+            'dp_payment_method_label' => $methodLabel,
+            'payment_source' => $paymentSource,
+            'midtrans_order_id' => $appt->midtrans_order_id,
+            'midtrans_transaction_id' => $appt->midtrans_transaction_id,
+            'midtrans_payment_type' => $appt->midtrans_payment_type,
+            'dp_expires_at' => $appt->dp_expires_at?->format('d M Y, H:i'),
+            'dp_paid_at' => $paidAt?->format('d M Y, H:i'),
+            'dp_proof_url' => $appt->dp_proof_url,
+            'has_proof' => ! empty($appt->dp_payment_proof),
+            'dp_status' => $dpStatus,
+            'status' => $appt->status,
+            'notes' => $appt->notes,
+            'created_at' => $appt->created_at?->format('d M Y, H:i') ?? '-',
+        ];
+    }
+
+    /**
+     * Sinkronkan status pembayaran transaksi dari API Midtrans secara manual (fallback webhook).
+     */
+    public function syncMidtransPembayaran(Appointment $appointment, MidtransService $midtrans): JsonResponse
+    {
+        if (! $midtrans->isConfigured()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Midtrans Server Key & Client Key belum diisi di .env. Lengkapi setelah akun Midtrans aktif.',
+            ], 422);
+        }
+
+        if (! $appointment->midtrans_order_id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Transaksi '.$appointment->booking_code.' bukan transaksi Midtrans (tidak memiliki Order ID).',
+            ], 422);
+        }
+
+        try {
+            $remote = $midtrans->getTransactionStatus($appointment->midtrans_order_id);
+            $updated = $midtrans->applyMidtransPayload($appointment, $remote);
+            $updated->load(['items', 'artist', 'user']);
+
+            return response()->json([
+                'success' => true,
+                'item' => $this->formatPembayaranItem($updated),
+                'message' => 'Status Midtrans untuk '.$updated->booking_code.' berhasil disinkronkan ('.$updated->dp_status.').',
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
     }
 
     /**

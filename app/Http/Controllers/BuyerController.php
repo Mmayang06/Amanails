@@ -7,6 +7,7 @@ use App\Models\AppointmentItem;
 use App\Models\LeaveRequest;
 use App\Models\Service;
 use App\Models\User;
+use App\Services\MidtransService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -57,8 +58,10 @@ class BuyerController extends Controller
     /**
      * Tampilkan jadwal ketersediaan (POV Buyer - Liat Jadwal Avail).
      */
-    public function jadwal(Request $request): View
+    public function jadwal(Request $request, MidtransService $midtrans): View
     {
+        Appointment::expireOverduePending();
+
         $allServices = Service::where('is_active', true)
             ->where('service_type', 'catalog')
             ->get();
@@ -168,6 +171,10 @@ class BuyerController extends Controller
         $timeSlots = $this->buildSlotsForDate($todayBooked, $creator, $roster, $onLeaveToday);
 
         $dpPerGuest = 50000;
+        $midtransConfigured = $midtrans->isConfigured();
+        $midtransClientKey = $midtrans->clientKey();
+        $midtransSnapJsUrl = $midtrans->snapJsUrl();
+        $midtransExpiryMinutes = $midtrans->expiryMinutes();
 
         return view('buyer.jadwal', compact(
             'timeSlots',
@@ -182,7 +189,11 @@ class BuyerController extends Controller
             'fullyBookedDates',
             'studioSlots',
             'today',
-            'rebookData'
+            'rebookData',
+            'midtransConfigured',
+            'midtransClientKey',
+            'midtransSnapJsUrl',
+            'midtransExpiryMinutes'
         ));
     }
 
@@ -191,6 +202,8 @@ class BuyerController extends Controller
      */
     public function availability(Request $request): JsonResponse
     {
+        Appointment::expireOverduePending();
+
         $date = $request->query('date', Carbon::today()->toDateString());
         $creator = $request->query('creator', 'Aurel');
 
@@ -227,8 +240,10 @@ class BuyerController extends Controller
     /**
      * Simpan reservasi baru (Booking + Items + Custom Design + Bukti DP) ke database.
      */
-    public function storeBooking(Request $request): JsonResponse
+    public function storeBooking(Request $request, MidtransService $midtrans): JsonResponse
     {
+        Appointment::expireOverduePending();
+
         $validated = $request->validate([
             'client_name' => ['required', 'string', 'max:255'],
             'client_phone' => ['required', 'string', 'max:50'],
@@ -242,7 +257,7 @@ class BuyerController extends Controller
             'remove_id' => ['nullable', 'integer', 'exists:services,id'],
             'custom_design_image' => ['required_if:design_type,custom', 'nullable', 'image', 'max:5120'],
             'custom_design_note' => ['nullable', 'string', 'max:1000'],
-            'dp_payment_method' => ['required', 'in:qris,bank_transfer'],
+            'dp_payment_method' => ['required', 'in:qris,bca,mandiri,bank_transfer,midtrans'],
             'dp_payment_proof' => ['nullable', 'image', 'max:5120'],
         ]);
 
@@ -312,7 +327,9 @@ class BuyerController extends Controller
             }
         }
 
-        $appointment = DB::transaction(function () use ($validated, $customDesignPath, $dpProofPath, $assignedArtist): Appointment {
+        $useMidtrans = $midtrans->isConfigured();
+
+        $appointment = DB::transaction(function () use ($validated, $customDesignPath, $dpProofPath, $assignedArtist, $useMidtrans, $midtrans): Appointment {
             $guests = (int) $validated['guests'];
             $dpAmount = 50000 * $guests;
 
@@ -333,10 +350,12 @@ class BuyerController extends Controller
                 'custom_design_image' => $customDesignPath,
                 'custom_design_note' => $validated['custom_design_note'] ?? null,
                 'dp_amount' => $dpAmount,
-                'dp_payment_method' => $validated['dp_payment_method'],
+                'dp_payment_method' => $useMidtrans ? 'midtrans' : $validated['dp_payment_method'],
                 'dp_payment_proof' => $dpProofPath,
-                'dp_status' => 'verified',
-                'status' => 'Menunggu',
+                'dp_status' => 'pending',
+                'payment_source' => $useMidtrans ? 'midtrans' : 'manual',
+                'dp_expires_at' => $useMidtrans ? now()->addMinutes($midtrans->expiryMinutes()) : null,
+                'status' => $useMidtrans ? 'Menunggu Pembayaran' : 'Menunggu',
                 'notes' => $validated['custom_design_note'] ?? 'Reservasi online via Amanails.',
             ]);
 
@@ -408,14 +427,42 @@ class BuyerController extends Controller
             Auth::user()->update(['phone' => $validated['client_phone']]);
         }
 
+        $chargeData = null;
+        if ($useMidtrans) {
+            try {
+                $appointment->loadMissing('user');
+                $channel = match ($validated['dp_payment_method']) {
+                    'bca', 'bank_transfer' => 'bca',
+                    'mandiri' => 'mandiri',
+                    default => 'qris',
+                };
+                $chargeData = $midtrans->chargeCoreApi($appointment, $channel);
+            } catch (\Throwable $e) {
+                $appointment->items()->delete();
+                $appointment->delete();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+        }
+
         return response()->json([
             'success' => true,
+            'appointment_id' => $appointment->id,
             'booking_code' => $appointment->booking_code,
+            'payment_mode' => $useMidtrans ? 'midtrans' : 'manual',
+            'charge' => $chargeData,
+            'midtrans_order_id' => $chargeData['order_id'] ?? null,
+            'expires_at' => $chargeData['expires_at'] ?? null,
             'dp_amount' => $appointment->dp_amount,
             'final_total' => $appointment->final_total,
             'remaining_balance' => max(0, $appointment->final_total - $appointment->dp_amount),
             'artist_name' => $assignedArtist?->name ?? 'Aurel',
-            'message' => 'Reservasi berhasil disimpan ke database! Kode Booking: '.$appointment->booking_code,
+            'message' => $useMidtrans
+                ? 'Reservasi dibuat. Silakan selesaikan pembayaran DP dalam 15 menit.'
+                : 'Reservasi berhasil disimpan ke database! Kode Booking: '.$appointment->booking_code,
         ], 201);
     }
 

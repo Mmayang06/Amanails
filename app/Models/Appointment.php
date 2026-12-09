@@ -29,6 +29,14 @@ class Appointment extends Model
         'dp_payment_method',
         'dp_payment_proof',
         'dp_status',
+        'payment_source',
+        'midtrans_order_id',
+        'midtrans_transaction_id',
+        'midtrans_payment_type',
+        'midtrans_snap_token',
+        'midtrans_payload',
+        'dp_expires_at',
+        'dp_paid_at',
         'dp_verified_by',
         'dp_verified_at',
         'initial_total',
@@ -45,7 +53,10 @@ class Appointment extends Model
         'appointment_date' => 'date',
         'guests' => 'integer',
         'dp_amount' => 'integer',
+        'dp_expires_at' => 'datetime',
+        'dp_paid_at' => 'datetime',
         'dp_verified_at' => 'datetime',
+        'midtrans_payload' => 'array',
         'initial_total' => 'integer',
         'addons_total' => 'integer',
         'final_total' => 'integer',
@@ -55,12 +66,30 @@ class Appointment extends Model
     protected static function booted(): void
     {
         static::creating(function (self $appointment): void {
-            // Booking baru yang statusnya masih Menunggu belum diverifikasi admin,
-            // sehingga default dp_status dipaksa 'pending' sampai admin menyetujui.
-            if ($appointment->status === 'Menunggu' && empty($appointment->dp_verified_at)) {
+            // Booking baru yang masih menunggu belum terverifikasi/terbayar otomatis
+            if (
+                in_array($appointment->status, ['Menunggu', 'Menunggu Pembayaran'], true)
+                && empty($appointment->dp_verified_at)
+                && empty($appointment->dp_paid_at)
+            ) {
                 $appointment->dp_status = 'pending';
             }
         });
+    }
+
+    /**
+     * Tandai otomatis booking DP yang melewati batas waktu 15 menit sebagai kedaluwarsa.
+     */
+    public static function expireOverduePending(): int
+    {
+        return static::where('dp_status', 'pending')
+            ->whereNotNull('dp_expires_at')
+            ->where('dp_expires_at', '<=', now())
+            ->update([
+                'dp_status' => 'expired',
+                'status' => 'Dibatalkan',
+                'updated_at' => now(),
+            ]);
     }
 
     public function user(): BelongsTo

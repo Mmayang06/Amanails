@@ -329,6 +329,16 @@
       <!-- Toast Feedback Banner -->
       <div id="paymentToast" class="alert mb-4" role="status" style="display: none; border-radius: var(--lq-radius); font-size: 0.88rem;"></div>
 
+      @if(empty($midtransConfigured))
+      <div class="alert mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: var(--lq-cream); border: 1px solid var(--lq-line-soft); border-radius: var(--lq-radius); color: var(--lq-ink); font-size: 0.86rem;">
+        <div>
+          <strong style="color: var(--lq-rose-deep);">Mode Persiapan Midtrans:</strong>
+          Halaman ini sudah siap untuk pembayaran otomatis DP (batas waktu 15 menit). Lengkapi <code>MIDTRANS_CLIENT_KEY</code> &amp; <code>MIDTRANS_SERVER_KEY</code> di file <code>.env</code> saat akun Midtrans sudah dibuat.
+        </div>
+        <span class="adm-badge pending" style="white-space: nowrap;">Menunggu Key Midtrans</span>
+      </div>
+      @endif
+
       <!-- ─── STAT CARDS ─── -->
       <div class="row g-3 mb-4">
         <div class="col-6 col-md-3">
@@ -338,52 +348,52 @@
               {{ $stats['total'] }}
             </div>
             <div style="font-size: 0.95rem; font-weight: 500; color: var(--lq-ink); margin-bottom: 0.2rem;">Total Pembayaran</div>
-            <small style="font-size: 0.8rem; color: var(--lq-mauve);">Reservasi buyer masuk</small>
+            <small style="font-size: 0.8rem; color: var(--lq-mauve);">Reservasi DP masuk</small>
           </div>
         </div>
         <div class="col-6 col-md-3">
-          <div class="lq-appt-card text-center mb-0 p-4" data-filter-card="pending" onclick="setPaymentFilter('pending')" style="cursor: pointer;" title="Klik untuk filter menunggu verifikasi">
-            <span class="lq-eyebrow" style="font-size: 0.7rem; margin-bottom: 0.35rem; display: block;">Perlu Dicek</span>
+          <div class="lq-appt-card text-center mb-0 p-4" data-filter-card="pending" onclick="setPaymentFilter('pending')" style="cursor: pointer;" title="Klik untuk filter menunggu pembayaran">
+            <span class="lq-eyebrow" style="font-size: 0.7rem; margin-bottom: 0.35rem; display: block;">Menunggu Bayar</span>
             <div id="statPendingPay" style="font-family: var(--lq-serif); font-size: 2.8rem; color: var(--lq-gold); line-height: 1; margin-bottom: 0.35rem;">
               {{ $stats['pending'] }}
             </div>
-            <div style="font-size: 0.95rem; font-weight: 500; color: var(--lq-ink); margin-bottom: 0.2rem;">Menunggu Verifikasi</div>
-            <small style="font-size: 0.8rem; color: var(--lq-mauve);">Belum dicek admin</small>
+            <div style="font-size: 0.95rem; font-weight: 500; color: var(--lq-ink); margin-bottom: 0.2rem;">Pending Pembayaran</div>
+            <small style="font-size: 0.8rem; color: var(--lq-mauve);">Batas bayar 15 menit</small>
           </div>
         </div>
         <div class="col-6 col-md-3">
-          <div class="lq-appt-card text-center mb-0 p-4" data-filter-card="verified" onclick="setPaymentFilter('verified')" style="cursor: pointer;" title="Klik untuk filter sudah disetujui">
+          <div class="lq-appt-card text-center mb-0 p-4" data-filter-card="verified" onclick="setPaymentFilter('verified')" style="cursor: pointer;" title="Klik untuk filter sudah lunas">
             <span class="lq-eyebrow" style="font-size: 0.7rem; margin-bottom: 0.35rem; display: block;">Terverifikasi</span>
             <div id="statVerifiedPay" style="font-family: var(--lq-serif); font-size: 2.8rem; color: #27ae60; line-height: 1; margin-bottom: 0.35rem;">
               {{ $stats['verified'] }}
             </div>
-            <div style="font-size: 0.95rem; font-weight: 500; color: var(--lq-ink); margin-bottom: 0.2rem;">Pembayaran Valid</div>
-            <small style="font-size: 0.8rem; color: var(--lq-mauve);">DP terkonfirmasi aman</small>
+            <div style="font-size: 0.95rem; font-weight: 500; color: var(--lq-ink); margin-bottom: 0.2rem;">DP Masuk Valid</div>
+            <small style="font-size: 0.8rem; color: var(--lq-mauve);">Total: <strong id="statVerifiedDpSum">Rp {{ number_format($stats['verified_dp_sum'] ?? 0, 0, ',', '.') }}</strong></small>
           </div>
         </div>
         <div class="col-6 col-md-3">
-          <div class="lq-appt-card text-center mb-0 p-4" data-filter-card="rejected" onclick="setPaymentFilter('rejected')" style="cursor: pointer;" title="Klik untuk filter ditolak">
-            <span class="lq-eyebrow" style="font-size: 0.7rem; margin-bottom: 0.35rem; display: block;">Ditolak</span>
+          <div class="lq-appt-card text-center mb-0 p-4" data-filter-card="rejected" onclick="setPaymentFilter('rejected')" style="cursor: pointer;" title="Klik untuk filter kedaluwarsa atau ditolak">
+            <span class="lq-eyebrow" style="font-size: 0.7rem; margin-bottom: 0.35rem; display: block;">Gagal / Expired</span>
             <div id="statRejectedPay" style="font-family: var(--lq-serif); font-size: 2.8rem; color: #c62828; line-height: 1; margin-bottom: 0.35rem;">
               {{ $stats['rejected'] }}
             </div>
-            <div style="font-size: 0.95rem; font-weight: 500; color: var(--lq-ink); margin-bottom: 0.2rem;">Bukti Bermasalah</div>
-            <small style="font-size: 0.8rem; color: var(--lq-mauve);">Bukti bodong / dibatalkan</small>
+            <div style="font-size: 0.95rem; font-weight: 500; color: var(--lq-ink); margin-bottom: 0.2rem;">Kedaluwarsa / Batal</div>
+            <small style="font-size: 0.8rem; color: var(--lq-mauve);">Lewat 15 menit / ditolak</small>
           </div>
         </div>
       </div>
 
-      <!-- ─── TABEL APPROVE PEMBAYARAN ─── -->
+      <!-- ─── TABEL MONITORING PEMBAYARAN ─── -->
       <div class="row g-4">
         <div class="col-12">
 
           <div class="adm-toolbar">
             <div>
-              <div class="adm-section-eyebrow">Admin &middot; Verifikasi Transfer &amp; QRIS</div>
-              <h3 class="adm-section-title">Approve Pembayaran Buyer <small id="activeFilterLabel" style="font-family: var(--lq-sans); font-size: 0.78rem; color: var(--lq-mauve); font-weight: 400;">(Menampilkan semua)</small></h3>
+              <div class="adm-section-eyebrow">Admin &middot; Monitoring Pembayaran Midtrans &amp; Studio</div>
+              <h3 class="adm-section-title">Daftar Transaksi DP Buyer <small id="activeFilterLabel" style="font-family: var(--lq-sans); font-size: 0.78rem; color: var(--lq-mauve); font-weight: 400;">(Menampilkan semua)</small></h3>
             </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
-              <input type="search" id="searchPaymentInput" class="adm-search-input" placeholder="Cari kode booking / nama buyer..." oninput="renderPaymentTable()">
+              <input type="search" id="searchPaymentInput" class="adm-search-input" placeholder="Cari kode booking / Order ID / nama..." oninput="renderPaymentTable()">
             </div>
           </div>
 
@@ -395,7 +405,7 @@
                   <th>Pelanggan</th>
                   <th>Layanan</th>
                   <th>Metode &amp; DP</th>
-                  <th>Bukti Transfer</th>
+                  <th>Sumber &amp; Order ID</th>
                   <th>Status DP</th>
                   <th>Aksi</th>
                 </tr>
@@ -503,30 +513,78 @@
               </div>
             </div>
 
-            <!-- KANAN: Bukti Transfer & Verifikasi Admin -->
+            <!-- KANAN: Info Midtrans / Rekonsiliasi & Aksi -->
             <div class="col-lg-6 d-flex flex-column">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--lq-mauve); font-weight: 600;">Bukti Transfer yang Diunggah</span>
-                <a id="modalFullProofLink" href="#" target="_blank" style="display: none; font-size: 0.76rem; color: var(--lq-rose-deep); font-weight: 600; text-decoration: none;">
-                  Buka Ukuran Penuh &#8599;
-                </a>
-              </div>
-
-              <!-- Preview Gambar Bukti -->
-              <div class="adm-proof-frame mb-3">
-                <img id="modalProofImg" src="" alt="Bukti Transfer Buyer" style="display: none;">
-                <div id="modalNoProofState" style="text-align: center; padding: 1.5rem; max-width: 340px;">
-                  <div style="font-size: 2rem; margin-bottom: 0.5rem; color: var(--lq-mauve);">&#128196;</div>
-                  <div style="font-family: var(--lq-serif); font-size: 1.05rem; color: var(--lq-ink); margin-bottom: 0.25rem;">
-                    Belum Ada File Bukti Transfer
-                  </div>
-                  <p style="font-size: 0.8rem; color: var(--lq-mauve); margin: 0;">
-                    Buyer belum mengunggah gambar struk/mutasi, atau transaksi ini berasal dari pencatatan langsung/seeder.
-                  </p>
+              <!-- Ringkasan Transaksi Gateway / Sumber -->
+              <div class="adm-detail-box mb-3" id="modalMidtransBox">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--lq-mauve); font-weight: 600;">Log Transaksi Pembayaran</span>
+                  <span id="modalPaymentSourceBadge" class="adm-proof-pill has-file">Midtrans</span>
+                </div>
+                <div class="adm-detail-row">
+                  <span>Order ID Midtrans</span>
+                  <strong id="modalMidtransOrderId">-</strong>
+                </div>
+                <div class="adm-detail-row">
+                  <span>Transaction ID</span>
+                  <strong id="modalMidtransTxId" style="font-size: 0.8rem; word-break: break-all;">-</strong>
+                </div>
+                <div class="adm-detail-row">
+                  <span>Channel Pembayaran</span>
+                  <strong id="modalMidtransChannel">-</strong>
+                </div>
+                <div class="adm-detail-row">
+                  <span>Batas Waktu Bayar</span>
+                  <strong id="modalDpExpiresAt">-</strong>
+                </div>
+                <div class="adm-detail-row">
+                  <span>Waktu Terbayar / Lunas</span>
+                  <strong id="modalDpPaidAt">-</strong>
                 </div>
               </div>
 
-              <!-- Form & Tombol Verifikasi (Hanya tampil jika belum disetujui) -->
+              <!-- Preview Bukti Transfer (khusus transaksi manual / lama jika ada) -->
+              <div id="modalProofSection" class="mb-3" style="display: none;">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--lq-mauve); font-weight: 600;">Bukti Transfer (Manual / Lama)</span>
+                  <a id="modalFullProofLink" href="#" target="_blank" style="display: none; font-size: 0.76rem; color: var(--lq-rose-deep); font-weight: 600; text-decoration: none;">
+                    Buka Ukuran Penuh &#8599;
+                  </a>
+                </div>
+
+                <div class="adm-proof-frame">
+                  <img id="modalProofImg" src="" alt="Bukti Transfer Buyer" style="display: none;">
+                  <div id="modalNoProofState" style="text-align: center; padding: 1.25rem; max-width: 340px;">
+                    <div style="font-size: 1.75rem; margin-bottom: 0.35rem; color: var(--lq-mauve);">&#128196;</div>
+                    <div style="font-family: var(--lq-serif); font-size: 1rem; color: var(--lq-ink); margin-bottom: 0.25rem;">
+                      Tanpa File Bukti Manual
+                    </div>
+                    <p style="font-size: 0.78rem; color: var(--lq-mauve); margin: 0;">
+                      Transaksi berasal dari pencatatan langsung/seeder tanpa lampiran gambar.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Aksi Khusus Transaksi Midtrans (Otomatis) -->
+              <div id="modalMidtransActions" class="mb-3" style="display: none;">
+                <div class="adm-detail-box mb-3" style="background: #f9f6f8;">
+                  <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--lq-mauve); font-weight: 700; display: block; margin-bottom: 0.25rem;">Verifikasi Otomatis Midtrans</span>
+                  <p style="font-size: 0.83rem; color: var(--lq-ink); margin: 0;">
+                    Status pembayaran diperbarui otomatis oleh webhook Midtrans (kedaluwarsa otomatis dalam 15 menit jika belum dibayar).
+                  </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2 pt-2" style="border-top: 1px solid var(--lq-line-soft);">
+                  <button type="button" id="btnSyncMidtrans" class="lq-btn lq-btn-primary flex-grow-1" onclick="syncMidtransStatus()">
+                    Sync Status Midtrans
+                  </button>
+                  <button type="button" id="btnChatWaCustomer" class="lq-btn lq-btn-outline flex-grow-1" onclick="openWaFollowupFromModal()">
+                    Chat WhatsApp
+                  </button>
+                </div>
+              </div>
+
+              <!-- Form & Tombol Verifikasi Manual (Hanya tampil untuk transaksi manual yang belum disetujui) -->
               <div id="modalDecisionSection">
                 <!-- Input Alasan Penolakan (Jika Bukti Bodong) -->
                 <div class="lq-field mb-3">
@@ -552,9 +610,9 @@
 
               <!-- Info Status Sudah Disetujui -->
               <div id="modalVerifiedInfo" class="adm-detail-box mt-1" style="display: none; background: #f2f9f2; border-color: #cde6cd;">
-                <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: #2e6930; font-weight: 700; display: block; margin-bottom: 0.25rem;">Pembayaran Sudah Disetujui</span>
+                <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: #2e6930; font-weight: 700; display: block; margin-bottom: 0.25rem;">Pembayaran Sudah Terverifikasi</span>
                 <p style="font-size: 0.84rem; color: #2e6930; margin: 0;">
-                  Pembayaran DP untuk reservasi ini telah diverifikasi dan disetujui.
+                  Pembayaran DP untuk reservasi ini telah diterima dan terverifikasi.
                 </p>
               </div>
             </div>
@@ -679,6 +737,9 @@
       if (dpStatus === 'verified') {
         return { cls: 'adm-badge verified', label: 'Terverifikasi' };
       }
+      if (dpStatus === 'expired') {
+        return { cls: 'adm-badge rejected', label: 'Kedaluwarsa' };
+      }
       if (dpStatus === 'rejected') {
         return { cls: 'adm-badge rejected', label: 'Ditolak' };
       }
@@ -688,12 +749,16 @@
     function updateStatsUI() {
       var total = pembayaranData.length;
       var pending = pembayaranData.filter(function (x) { return x.dp_status === 'pending'; }).length;
-      var verified = pembayaranData.filter(function (x) { return x.dp_status === 'verified'; }).length;
-      var rejected = pembayaranData.filter(function (x) { return x.dp_status === 'rejected'; }).length;
+      var verifiedItems = pembayaranData.filter(function (x) { return x.dp_status === 'verified'; });
+      var verified = verifiedItems.length;
+      var verifiedSum = verifiedItems.reduce(function (sum, x) { return sum + Number(x.dp_amount || 0); }, 0);
+      var rejected = pembayaranData.filter(function (x) { return x.dp_status === 'rejected' || x.dp_status === 'expired'; }).length;
 
       document.getElementById('statTotalPay').textContent = total;
       document.getElementById('statPendingPay').textContent = pending;
       document.getElementById('statVerifiedPay').textContent = verified;
+      var sumEl = document.getElementById('statVerifiedDpSum');
+      if (sumEl) sumEl.textContent = formatRupiah(verifiedSum);
       document.getElementById('statRejectedPay').textContent = rejected;
 
       ['navPembayaranBadge', 'navPembayaranBadgeMobile', 'footerPembayaranBadge'].forEach(function (id) {
@@ -712,9 +777,9 @@
 
       var labels = {
         all: '(Menampilkan semua)',
-        pending: '(Filter: Menunggu Verifikasi)',
-        verified: '(Filter: Pembayaran Valid)',
-        rejected: '(Filter: Ditolak / Bermasalah)'
+        pending: '(Filter: Menunggu Pembayaran)',
+        verified: '(Filter: DP Masuk Valid)',
+        rejected: '(Filter: Kedaluwarsa / Ditolak)'
       };
       document.getElementById('activeFilterLabel').textContent = labels[filter] || '';
       renderPaymentTable();
@@ -727,11 +792,20 @@
       var keyword = (document.getElementById('searchPaymentInput')?.value || '').trim().toLowerCase();
 
       var filtered = pembayaranData.filter(function (item) {
-        if (activeFilter !== 'all' && item.dp_status !== activeFilter) {
+        if (activeFilter === 'rejected') {
+          if (item.dp_status !== 'rejected' && item.dp_status !== 'expired') return false;
+        } else if (activeFilter !== 'all' && item.dp_status !== activeFilter) {
           return false;
         }
         if (keyword !== '') {
-          var haystack = (item.booking_code + ' ' + item.pelanggan + ' ' + item.telepon + ' ' + item.layanan + ' ' + item.dp_payment_method_label).toLowerCase();
+          var haystack = (
+            item.booking_code + ' ' +
+            item.pelanggan + ' ' +
+            item.telepon + ' ' +
+            item.layanan + ' ' +
+            item.dp_payment_method_label + ' ' +
+            (item.midtrans_order_id || '')
+          ).toLowerCase();
           return haystack.indexOf(keyword) !== -1;
         }
         return true;
@@ -750,12 +824,15 @@
       var html = '';
       filtered.forEach(function (item) {
         var badge = getStatusBadgeInfo(item.dp_status);
-        var proofHtml = item.has_proof
-          ? '<span class="adm-proof-pill has-file">&#128247; Ada Bukti</span>'
-          : '<span class="adm-proof-pill no-file">Tanpa File</span>';
+        var sourceHtml = item.payment_source === 'midtrans'
+          ? '<span class="adm-proof-pill has-file">Midtrans</span>' +
+            (item.midtrans_order_id ? '<div style="font-size:0.74rem; color:var(--lq-mauve); margin-top:0.2rem;">' + escapeHtml(item.midtrans_order_id) + '</div>' : '')
+          : (item.has_proof
+              ? '<span class="adm-proof-pill has-file">Manual &middot; Ada Bukti</span>'
+              : '<span class="adm-proof-pill no-file">Manual / Seeder</span>');
 
         var btnClass = item.dp_status === 'pending' ? 'lq-btn lq-btn-primary lq-btn-table' : 'lq-btn lq-btn-outline lq-btn-table';
-        var btnText = item.dp_status === 'pending' ? 'Periksa Bukti' : 'Detail & Cek';
+        var btnText = 'Detail & Log';
 
         html += '<tr onclick="openPaymentModal(' + item.id + ')">' +
           '<td>' +
@@ -771,7 +848,7 @@
             '<div style="font-weight: 600; color: var(--lq-rose-deep);">' + formatRupiah(item.dp_amount) + '</div>' +
             '<small style="color: var(--lq-mauve); font-size: 0.76rem;">' + escapeHtml(item.dp_payment_method_label) + ' &middot; Total ' + formatRupiah(item.final_total) + '</small>' +
           '</td>' +
-          '<td>' + proofHtml + '</td>' +
+          '<td>' + sourceHtml + '</td>' +
           '<td><span class="' + badge.cls + '">' + badge.label + '</span></td>' +
           '<td>' +
             '<button type="button" class="' + btnClass + '" onclick="event.stopPropagation(); openPaymentModal(' + item.id + ')">' + btnText + '</button>' +
@@ -826,19 +903,42 @@
       document.getElementById('modalNotes').textContent = item.notes || 'Tidak ada catatan khusus.';
       document.getElementById('rejectReasonInput').value = '';
 
+      var isMidtrans = item.payment_source === 'midtrans';
       var isVerified = item.dp_status === 'verified';
-      var isRejected = item.dp_status === 'rejected';
+      var isRejected = item.dp_status === 'rejected' || item.dp_status === 'expired';
+
+      var sourceBadge = document.getElementById('modalPaymentSourceBadge');
+      if (sourceBadge) {
+        sourceBadge.textContent = isMidtrans ? 'Midtrans Otomatis' : 'Manual Studio';
+        sourceBadge.className = isMidtrans ? 'adm-proof-pill has-file' : 'adm-proof-pill no-file';
+      }
+      document.getElementById('modalMidtransOrderId').textContent = item.midtrans_order_id || '-';
+      document.getElementById('modalMidtransTxId').textContent = item.midtrans_transaction_id || '-';
+      document.getElementById('modalMidtransChannel').textContent = item.dp_payment_method_label || '-';
+      document.getElementById('modalDpExpiresAt').textContent = item.dp_expires_at || (isMidtrans ? '15 menit dari checkout' : '-');
+      document.getElementById('modalDpPaidAt').textContent = item.dp_paid_at || '-';
+
+      var midtransActions = document.getElementById('modalMidtransActions');
+      var btnSync = document.getElementById('btnSyncMidtrans');
+      if (midtransActions) midtransActions.style.display = isMidtrans ? 'block' : 'none';
+      if (btnSync) btnSync.style.display = item.midtrans_order_id ? '' : 'none';
+
       var decisionSection = document.getElementById('modalDecisionSection');
       var verifiedInfo = document.getElementById('modalVerifiedInfo');
       var btnReject = document.getElementById('btnRejectPayment');
-      if (decisionSection) decisionSection.style.display = isVerified ? 'none' : 'block';
-      if (verifiedInfo) verifiedInfo.style.display = isVerified ? 'block' : 'none';
+      if (decisionSection) decisionSection.style.display = (!isMidtrans && !isVerified && !isRejected) ? 'block' : 'none';
+      if (verifiedInfo) verifiedInfo.style.display = (!isMidtrans && isVerified) ? 'block' : 'none';
       if (btnReject) btnReject.style.display = isRejected ? 'none' : '';
 
-      // Preview bukti transfer
+      // Preview bukti transfer (khusus transaksi manual / lama jika ada file)
+      var proofSection = document.getElementById('modalProofSection');
       var imgEl = document.getElementById('modalProofImg');
       var noProofEl = document.getElementById('modalNoProofState');
       var fullLinkEl = document.getElementById('modalFullProofLink');
+
+      if (proofSection) {
+        proofSection.style.display = (item.dp_proof_url || !isMidtrans) ? 'block' : 'none';
+      }
 
       if (item.dp_proof_url) {
         imgEl.src = item.dp_proof_url;
@@ -944,6 +1044,64 @@
       var waModalEl = document.getElementById('modalWaConfirm');
       var modal = bootstrap.Modal.getInstance(waModalEl);
       if (modal) modal.hide();
+    }
+
+    function openWaFollowupFromModal() {
+      var item = pembayaranData.find(function (x) { return x.id === selectedAppointmentId; });
+      if (!item) return;
+
+      var modalEl = document.getElementById('modalDetailPembayaran');
+      var modal = bootstrap.Modal.getInstance(modalEl);
+      var actionType = (item.dp_status === 'rejected' || item.dp_status === 'expired') ? 'reject' : 'approve';
+      var reasonText = item.dp_status === 'expired' ? 'batas waktu pembayaran DP (15 menit) telah habis' : '';
+
+      if (modal && modalEl.classList.contains('show')) {
+        modalEl.addEventListener('hidden.bs.modal', function () {
+          openWaConfirmModal(item, actionType, reasonText);
+        }, { once: true });
+        modal.hide();
+      } else {
+        openWaConfirmModal(item, actionType, reasonText);
+      }
+    }
+
+    async function syncMidtransStatus() {
+      if (!selectedAppointmentId) return;
+      var btnSync = document.getElementById('btnSyncMidtrans');
+      if (btnSync) {
+        btnSync.disabled = true;
+        btnSync.textContent = 'Menyinkronkan...';
+      }
+
+      try {
+        var response = await fetch('/admin/pembayaran/' + selectedAppointmentId + '/sync-midtrans', {
+          method: 'POST',
+          headers: {
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': csrfToken
+          }
+        });
+        var result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || 'Gagal menyinkronkan status Midtrans.');
+        }
+
+        var idx = pembayaranData.findIndex(function (x) { return x.id === selectedAppointmentId; });
+        if (idx !== -1 && result.item) {
+          pembayaranData[idx] = result.item;
+        }
+        updateStatsUI();
+        renderPaymentTable();
+        openPaymentModal(selectedAppointmentId);
+        showToast(result.message, false);
+      } catch (err) {
+        showToast(err.message || 'Gagal menyinkronkan status Midtrans.', true);
+      } finally {
+        if (btnSync) {
+          btnSync.disabled = false;
+          btnSync.textContent = 'Sync Status Midtrans';
+        }
+      }
     }
 
     async function submitPaymentDecision(action) {

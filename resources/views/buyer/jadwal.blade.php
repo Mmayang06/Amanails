@@ -986,7 +986,7 @@
               <div class="d-flex justify-content-between align-items-center mb-2 px-2">
                 <div class="text-start">
                   <div style="font-weight:700; font-size:0.88rem; color:var(--lq-plum);">AMANAILS NAIL BAR</div>
-                  <div style="font-size:0.7rem; color:var(--lq-mauve);">NMID: ID1024389201923</div>
+                  <div style="font-size:0.7rem; color:var(--lq-mauve);" id="qrisSubLabel">{{ !empty($midtransConfigured) ? 'QRIS Midtrans · Berlaku 15 menit' : 'NMID: ID1024389201923' }}</div>
                 </div>
                 <div style="background:#ed1c24; color:#fff; font-weight:800; font-size:0.75rem; padding:2px 8px; border-radius:4px; letter-spacing:0.05em;">
                   QRIS
@@ -995,12 +995,15 @@
 
               <!-- Box Gambar QR Code -->
               <div class="lq-qris-qr-box">
+                <div id="qrisLoadingState" style="display:none; width:200px; height:200px; align-items:center; justify-content:center; flex-direction:column; gap:0.5rem; font-size:0.8rem; color:var(--lq-mauve);">
+                  <span>Memuat QRIS Midtrans...</span>
+                </div>
                 <img id="qrisImage" 
-                     src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=QRIS-AMANAILS-DP-50000" 
+                     src="{{ !empty($midtransConfigured) ? '' : 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=QRIS-AMANAILS-DP-50000' }}" 
                      alt="QRIS Pembayaran Amanails" 
                      width="200" height="200" 
                      style="display:block; max-width:100%; height:auto;"
-                     onerror="this.style.display='none'; document.getElementById('qrisSvgFallback').style.display='block';">
+                     onerror="if(this.getAttribute('src')){this.style.display='none'; document.getElementById('qrisSvgFallback').style.display='block';}">
                 
                 <!-- Fallback SVG QR jika koneksi internet offline -->
                 <svg id="qrisSvgFallback" width="200" height="200" viewBox="0 0 100 100" style="display:none; margin:0 auto;" shape-rendering="crispEdges">
@@ -1051,24 +1054,24 @@
               <!-- BCA -->
               <div class="lq-bank-card">
                 <div>
-                  <span class="lq-bank-badge lq-bank-badge-bca">Bank BCA</span>
-                  <div class="lq-bank-acc-num" id="accBca">8735 0921 44</div>
-                  <div style="font-size:0.78rem; color:var(--lq-mauve);">a.n. Amanails Nail Bar / Admin</div>
+                  <span class="lq-bank-badge lq-bank-badge-bca">{{ !empty($midtransConfigured) ? 'BCA Virtual Account' : 'Bank BCA' }}</span>
+                  <div class="lq-bank-acc-num" id="accBca">{{ !empty($midtransConfigured) ? 'Memuat No. VA...' : '8735 0921 44' }}</div>
+                  <div style="font-size:0.78rem; color:var(--lq-mauve);" id="bcaSubLabel">{{ !empty($midtransConfigured) ? 'Midtrans Virtual Account · Otomatis Terverifikasi' : 'a.n. Amanails Nail Bar / Admin' }}</div>
                 </div>
-                <button type="button" class="lq-btn lq-btn-outline lq-btn-sm" onclick="copyText('8735092144', this, 'Salin No. Rek')">
-                  Salin No. Rek
+                <button type="button" class="lq-btn lq-btn-outline lq-btn-sm" id="btnCopyBca" onclick="handleBankButton('bca', this)">
+                  {{ !empty($midtransConfigured) ? 'Salin No. VA' : 'Salin No. Rek' }}
                 </button>
               </div>
 
               <!-- Bank Mandiri -->
               <div class="lq-bank-card">
                 <div>
-                  <span class="lq-bank-badge lq-bank-badge-mandiri">Bank Mandiri</span>
-                  <div class="lq-bank-acc-num" id="accMandiri">142 00 1982736 1</div>
-                  <div style="font-size:0.78rem; color:var(--lq-mauve);">a.n. Amanails Nail Bar / Admin</div>
+                  <span class="lq-bank-badge lq-bank-badge-mandiri">{{ !empty($midtransConfigured) ? 'Mandiri Virtual Account' : 'Bank Mandiri' }}</span>
+                  <div class="lq-bank-acc-num" id="accMandiri">{{ !empty($midtransConfigured) ? 'Klik tombol untuk buat kode' : '142 00 1982736 1' }}</div>
+                  <div style="font-size:0.78rem; color:var(--lq-mauve);" id="mandiriSubLabel">{{ !empty($midtransConfigured) ? 'Midtrans Mandiri Bill (Biller 70012)' : 'a.n. Amanails Nail Bar / Admin' }}</div>
                 </div>
-                <button type="button" class="lq-btn lq-btn-outline lq-btn-sm" onclick="copyText('1420019827361', this, 'Salin No. Rek')">
-                  Salin No. Rek
+                <button type="button" class="lq-btn lq-btn-outline lq-btn-sm" id="btnCopyMandiri" onclick="handleBankButton('mandiri', this)">
+                  {{ !empty($midtransConfigured) ? 'Buat Kode Mandiri' : 'Salin No. Rek' }}
                 </button>
               </div>
 
@@ -1086,6 +1089,20 @@
               </div>
             </div>
 
+            @if(!empty($midtransConfigured))
+              <!-- Status Pembayaran Otomatis Midtrans -->
+              <div class="mt-4 pt-3" style="border-top: 1px solid var(--lq-line);">
+                <div class="p-3" id="midtransLiveStatusBox" style="background:#fff; border:1px solid var(--lq-line); border-radius:var(--lq-radius);">
+                  <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
+                    <span style="font-size:0.84rem; font-weight:600; color:var(--lq-plum);" id="midtransLiveStatusTitle">⏳ Menunggu Pembayaran DP (Batas 15 Menit)</span>
+                    <span style="font-size:0.74rem; color:var(--lq-mauve);" id="midtransOrderRef">Order ID: -</span>
+                  </div>
+                  <small class="text-muted d-block" style="font-size:0.75rem; line-height:1.45;">
+                    Verifikasi berjalan otomatis via <strong>Midtrans</strong> setelah Anda membayar melalui QRIS atau Virtual Account di atas (tidak perlu upload bukti manual).
+                  </small>
+                </div>
+              </div>
+            @else
             <!-- Form Upload Bukti Pembayaran DP -->
             <div class="mt-4 pt-3" style="border-top: 1px solid var(--lq-line);">
               <label class="d-block mb-1" style="font-size:0.86rem; font-weight:600; color:var(--lq-plum);">
@@ -1120,14 +1137,21 @@
                 *Setelah bukti DP diunggah, <strong>Admin</strong> akan memverifikasi dan jadwal Anda otomatis tercatat di sistem studio.
               </small>
             </div>
+            @endif
 
           </div>
 
           <div class="modal-footer" style="background: var(--lq-cream-2); padding: 0.9rem 1.5rem;">
             <button type="button" class="lq-btn lq-btn-outline lq-btn-sm" data-bs-dismiss="modal">Tutup</button>
-            <button type="button" class="lq-btn lq-btn-primary lq-btn-sm" id="btnSubmitPayment" disabled style="opacity: 0.45; cursor: not-allowed;">
-              Kirim Bukti DP &amp; Selesaikan Reservasi &rarr;
-            </button>
+            @if(!empty($midtransConfigured))
+              <button type="button" class="lq-btn lq-btn-primary lq-btn-sm" id="btnSubmitPayment">
+                Cek Status &amp; Selesaikan Reservasi &rarr;
+              </button>
+            @else
+              <button type="button" class="lq-btn lq-btn-primary lq-btn-sm" id="btnSubmitPayment" disabled style="opacity: 0.45; cursor: not-allowed;">
+                Kirim Bukti DP &amp; Selesaikan Reservasi &rarr;
+              </button>
+            @endif
           </div>
         </div>
       </div>
@@ -1636,140 +1660,22 @@
           renderCalendar(currentYear, currentMonth);
         });
 
-        // ================= BUKA MODAL PEMBAYARAN DP =================
-        btnContinueBooking.addEventListener('click', function () {
-          // Validasi jika user memilih opsi request desain sendiri tetapi belum upload foto
-          if (currentArt.type === 'custom' && !currentArt.hasCustomUpload) {
-            alert('Silakan unggah foto referensi desain kuku Anda terlebih dahulu sebelum melanjutkan reservasi.');
-            document.getElementById('designUploadBox').scrollIntoView({ behavior: 'smooth' });
-            return;
-          }
+        const midtransConfigured = @json((bool) ($midtransConfigured ?? false));
+        const defaultSubmitBtnHtml = midtransConfigured
+          ? 'Cek Status &amp; Selesaikan Reservasi &rarr;'
+          : 'Kirim Bukti DP &amp; Selesaikan Reservasi &rarr;';
 
-          const serviceSummary = `${currentMani.name} + ${currentArt.name}` + (currentRemove.price > 0 ? ` + ${currentRemove.name}` : '');
-          const totalAmount = sumSubtotal.textContent;
-          const dpAmount = sumDpNow.textContent;
-          const remainingAmount = sumRemainingBalance.textContent;
-          const dateStr = sumDateDisplay.textContent;
-          const timeStr = sumTimeDisplay.textContent;
-          const artist = sumArtistName.textContent;
-          const numericDp = dpAmount.replace(/[^0-9]/g, '');
+        let midtransPendingAppointment = null;
+        let midtransActiveBankCode = '';
+        let midtransBcaVa = '';
+        let midtransMandiriBillKey = '';
+        let midtransMandiriBillerCode = '';
+        let midtransPollTimer = null;
+        let midtransHandledSuccess = false;
 
-          document.getElementById('modalServiceSummary').textContent = serviceSummary;
-          document.getElementById('modalScheduleSummary').textContent = `Jadwal: ${dateStr} pada ${timeStr} (${currentGuests} Tamu)`;
-          document.getElementById('modalArtistSummary').textContent = `Nail Artist: ${artist}`;
-          document.getElementById('modalTotalSummary').textContent = totalAmount;
-          document.getElementById('modalDpSummary').textContent = dpAmount;
-          document.getElementById('modalRemainingSummary').textContent = remainingAmount;
-
-          document.getElementById('qrisAmountDisplay').textContent = dpAmount;
-          document.getElementById('bankAmountDisplay').textContent = dpAmount;
-
-          const btnCopyAmt = document.getElementById('btnCopyAmount');
-          if (btnCopyAmt) {
-            btnCopyAmt.setAttribute('data-amount', numericDp);
-          }
-
-          // Perbarui QR Code sesuai nominal DP
-          const qrisImg = document.getElementById('qrisImage');
-          if (qrisImg) {
-            qrisImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=${encodeURIComponent('QRIS-AMANAILS-DP-' + numericDp)}`;
-          }
-
-          if (typeof syncPaymentSubmitState === 'function') syncPaymentSubmitState();
-          modal.show();
-        });
-
-        // Tab Switching Pembayaran (QRIS vs Transfer Bank)
-        const tabQrisBtn = document.getElementById('tabQrisBtn');
-        const tabBankBtn = document.getElementById('tabBankBtn');
-        const panelQris = document.getElementById('panelQris');
-        const panelBank = document.getElementById('panelBank');
-
-        tabQrisBtn.addEventListener('click', function () {
-          activePaymentMethod = 'qris';
-          tabQrisBtn.classList.add('is-active');
-          tabBankBtn.classList.remove('is-active');
-          panelQris.style.display = 'block';
-          panelBank.style.display = 'none';
-        });
-
-        tabBankBtn.addEventListener('click', function () {
-          activePaymentMethod = 'bank_transfer';
-          tabBankBtn.classList.add('is-active');
-          tabQrisBtn.classList.remove('is-active');
-          panelBank.style.display = 'block';
-          panelQris.style.display = 'none';
-        });
-
-        // Upload Bukti Pembayaran DP
-        const receiptInput = document.getElementById('receiptFileInput');
-        const dropzonePrompt = document.getElementById('dropzonePrompt');
-        const receiptPreviewBox = document.getElementById('receiptPreviewBox');
-        const receiptPreviewImg = document.getElementById('receiptPreviewImg');
-        const receiptFileName = document.getElementById('receiptFileName');
-        const receiptRequiredHint = document.getElementById('receiptRequiredHint');
-        const btnSubmitPayment = document.getElementById('btnSubmitPayment');
-
-        function syncPaymentSubmitState() {
-          const hasReceipt = Boolean(receiptInput && receiptInput.files && receiptInput.files.length > 0);
-          if (btnSubmitPayment) {
-            btnSubmitPayment.disabled = !hasReceipt;
-            btnSubmitPayment.style.opacity = hasReceipt ? '1' : '0.45';
-            btnSubmitPayment.style.cursor = hasReceipt ? 'pointer' : 'not-allowed';
-          }
-          if (receiptRequiredHint) {
-            receiptRequiredHint.style.display = hasReceipt ? 'none' : 'block';
-          }
-        }
-        syncPaymentSubmitState();
-
-        receiptInput.addEventListener('change', function () {
-          if (this.files && this.files[0]) {
-            const file = this.files[0];
-            const dropzoneEl = document.getElementById('dropzoneArea');
-            if (dropzoneEl) dropzoneEl.style.borderColor = '';
-            const reader = new FileReader();
-            reader.onload = function (e) {
-              receiptPreviewImg.src = e.target.result;
-              receiptFileName.textContent = file.name;
-              dropzonePrompt.style.display = 'none';
-              receiptPreviewBox.style.display = 'flex';
-            };
-            reader.readAsDataURL(file);
-          }
-          syncPaymentSubmitState();
-        });
-
-        window.removeReceiptFile = function () {
-          receiptInput.value = '';
-          receiptPreviewImg.src = '';
-          dropzonePrompt.style.display = 'block';
-          receiptPreviewBox.style.display = 'none';
-          syncPaymentSubmitState();
-        };
-
-        // Submit Pembayaran DP ke Database
-        btnSubmitPayment.addEventListener('click', async function () {
+        function buildBookingFormData(methodName) {
           const clientName = document.getElementById('bk-name').value.trim();
           const clientPhone = document.getElementById('bk-phone').value.trim();
-
-          if (!clientName || !clientPhone) {
-            alert('Mohon lengkapi Nama Lengkap dan Nomor HP / WhatsApp Anda.');
-            return;
-          }
-
-          const dropzoneArea = document.getElementById('dropzoneArea');
-          if (!receiptInput.files || receiptInput.files.length === 0) {
-            if (dropzoneArea) {
-              dropzoneArea.style.borderColor = '#a82323';
-              dropzoneArea.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-            alert('Mohon unggah foto struk / screenshot bukti pembayaran DP terlebih dahulu sebelum menyelesaikan reservasi.');
-            return;
-          }
-          if (dropzoneArea) dropzoneArea.style.borderColor = '';
-
-          const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
           const formData = new FormData();
           formData.append('client_name', clientName);
           formData.append('client_phone', clientPhone);
@@ -1788,9 +1694,396 @@
           }
           const designNote = document.getElementById('customDesignNote')?.value || '';
           if (designNote) formData.append('custom_design_note', designNote);
+          formData.append('dp_payment_method', methodName);
+          return formData;
+        }
 
-          formData.append('dp_payment_method', activePaymentMethod);
-          if (receiptInput.files && receiptInput.files[0]) {
+        function applyMidtransChargeToModal(charge, apptMeta) {
+          if (!charge) return;
+          const orderRefEl = document.getElementById('midtransOrderRef');
+          if (orderRefEl) orderRefEl.textContent = 'Order ID: ' + (charge.order_id || '-');
+
+          if (charge.channel === 'qris') {
+            const qrisImg = document.getElementById('qrisImage');
+            const qrisLoading = document.getElementById('qrisLoadingState');
+            const qrisSvg = document.getElementById('qrisSvgFallback');
+            const qrisSub = document.getElementById('qrisSubLabel');
+            if (qrisSub && charge.expires_label) {
+              qrisSub.textContent = 'QRIS Midtrans · Berlaku s/d ' + charge.expires_label;
+            }
+            if (qrisImg && charge.qr_url) {
+              if (qrisLoading) qrisLoading.style.display = 'none';
+              if (qrisSvg) qrisSvg.style.display = 'none';
+              qrisImg.style.display = 'block';
+              qrisImg.src = charge.qr_url;
+            }
+          } else if (charge.channel === 'bca') {
+            midtransActiveBankCode = 'bca';
+            midtransBcaVa = charge.va_number || '';
+            const accBca = document.getElementById('accBca');
+            const btnCopyBca = document.getElementById('btnCopyBca');
+            const bcaSub = document.getElementById('bcaSubLabel');
+            if (accBca) accBca.textContent = midtransBcaVa || 'Gagal memuat VA';
+            if (bcaSub && charge.expires_label) {
+              bcaSub.textContent = 'BCA Virtual Account · Berlaku s/d ' + charge.expires_label;
+            }
+            if (btnCopyBca) btnCopyBca.textContent = 'Salin No. VA';
+          } else if (charge.channel === 'mandiri') {
+            midtransActiveBankCode = 'mandiri';
+            midtransMandiriBillKey = charge.bill_key || '';
+            midtransMandiriBillerCode = charge.biller_code || '70012';
+            const accMandiri = document.getElementById('accMandiri');
+            const btnCopyMandiri = document.getElementById('btnCopyMandiri');
+            const mandiriSub = document.getElementById('mandiriSubLabel');
+            if (accMandiri) {
+              accMandiri.textContent = midtransMandiriBillKey
+                ? (midtransMandiriBillerCode + ' · ' + midtransMandiriBillKey)
+                : 'Gagal memuat kode';
+            }
+            if (mandiriSub && charge.expires_label) {
+              mandiriSub.textContent = 'Biller ' + midtransMandiriBillerCode + ' · Kode Bayar: ' + midtransMandiriBillKey + ' (s/d ' + charge.expires_label + ')';
+            }
+            if (btnCopyMandiri) btnCopyMandiri.textContent = 'Salin Kode Bayar';
+          }
+        }
+
+        async function createOrSwitchMidtransCharge(channel) {
+          const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+          if (channel === 'qris') {
+            const qrisLoading = document.getElementById('qrisLoadingState');
+            const qrisImg = document.getElementById('qrisImage');
+            if (qrisLoading) qrisLoading.style.display = 'flex';
+            if (qrisImg) qrisImg.style.display = 'none';
+          } else if (channel === 'bca') {
+            const accBca = document.getElementById('accBca');
+            if (accBca) accBca.textContent = 'Memuat No. VA BCA...';
+          } else if (channel === 'mandiri') {
+            const accMandiri = document.getElementById('accMandiri');
+            if (accMandiri) accMandiri.textContent = 'Memuat Kode Mandiri...';
+          }
+
+          if (!midtransPendingAppointment) {
+            const response = await fetch("{{ route('booking.store') }}", {
+              method: 'POST',
+              headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+              body: buildBookingFormData(channel)
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+              throw new Error(result.message || 'Gagal menyiapkan pembayaran Midtrans.');
+            }
+            midtransPendingAppointment = result;
+            applyMidtransChargeToModal(result.charge, result);
+            startMidtransStatusPolling();
+            return result;
+          }
+
+          const chargeRes = await fetch('/midtrans/charge/' + midtransPendingAppointment.appointment_id, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-TOKEN': csrfToken,
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({ channel: channel })
+          });
+          const chargeJson = await chargeRes.json();
+          if (!chargeRes.ok || !chargeJson.success) {
+            throw new Error(chargeJson.message || 'Gagal mengganti metode pembayaran Midtrans.');
+          }
+          if (chargeJson.already_paid) {
+            handleMidtransPaidSuccess();
+            return chargeJson;
+          }
+          applyMidtransChargeToModal(chargeJson.charge, midtransPendingAppointment);
+          return chargeJson;
+        }
+
+        function handleMidtransPaidSuccess() {
+          if (midtransHandledSuccess || !midtransPendingAppointment) return;
+          midtransHandledSuccess = true;
+          stopMidtransStatusPolling();
+
+          const titleEl = document.getElementById('midtransLiveStatusTitle');
+          if (titleEl) {
+            titleEl.textContent = '✓ Pembayaran DP Berhasil Diterima!';
+            titleEl.style.color = '#27ae60';
+          }
+          const a = midtransPendingAppointment;
+          alert(`Pembayaran DP Berhasil!\nKode Booking: ${a.booking_code}\nNail Artist: ${a.artist_name}\nDP Terbayar: ${formatRupiah(a.dp_amount)}\nSisa Pelunasan di Studio: ${formatRupiah(a.remaining_balance)}`);
+          location.href = "{{ url('/katalog') }}";
+        }
+
+        async function checkMidtransPaymentStatusNow(showAlertIfPending) {
+          if (!midtransPendingAppointment) return;
+          try {
+            const res = await fetch('/midtrans/status/' + midtransPendingAppointment.appointment_id, {
+              headers: { 'Accept': 'application/json' }
+            });
+            const data = await res.json();
+            if (data && data.dp_status === 'verified') {
+              handleMidtransPaidSuccess();
+              return;
+            }
+            if (data && data.dp_status === 'expired') {
+              stopMidtransStatusPolling();
+              alert('Batas waktu pembayaran DP (15 menit) telah habis. Silakan buat reservasi baru.');
+              midtransPendingAppointment = null;
+              return;
+            }
+            if (showAlertIfPending) {
+              alert('Pembayaran belum masuk di sistem Midtrans. Silakan selesaikan pembayaran via QRIS atau Virtual Account di atas lalu klik cek lagi.');
+            }
+          } catch (e) {
+            if (showAlertIfPending) {
+              alert('Gagal mengecek status pembayaran ke server.');
+            }
+          }
+        }
+
+        function startMidtransStatusPolling() {
+          stopMidtransStatusPolling();
+          midtransPollTimer = setInterval(function () {
+            checkMidtransPaymentStatusNow(false);
+          }, 3500);
+        }
+
+        function stopMidtransStatusPolling() {
+          if (midtransPollTimer) {
+            clearInterval(midtransPollTimer);
+            midtransPollTimer = null;
+          }
+        }
+
+        window.handleBankButton = async function (bank, btnEl) {
+          if (!midtransConfigured) {
+            if (bank === 'bca') copyText('8735092144', btnEl, 'Salin No. Rek');
+            else copyText('1420019827361', btnEl, 'Salin No. Rek');
+            return;
+          }
+          if (bank === 'bca') {
+            if (midtransBcaVa && midtransActiveBankCode === 'bca') {
+              copyText(midtransBcaVa, btnEl, 'Salin No. VA');
+            } else {
+              try {
+                await createOrSwitchMidtransCharge('bca');
+                if (midtransBcaVa) copyText(midtransBcaVa, btnEl, 'Salin No. VA');
+              } catch (err) {
+                alert(err.message);
+              }
+            }
+          } else if (bank === 'mandiri') {
+            if (midtransMandiriBillKey && midtransActiveBankCode === 'mandiri') {
+              copyText(midtransMandiriBillKey, btnEl, 'Salin Kode Bayar');
+            } else {
+              try {
+                await createOrSwitchMidtransCharge('mandiri');
+                if (midtransMandiriBillKey) copyText(midtransMandiriBillKey, btnEl, 'Salin Kode Bayar');
+              } catch (err) {
+                alert(err.message);
+              }
+            }
+          }
+        };
+
+        // ================= BUKA MODAL PEMBAYARAN DP =================
+        btnContinueBooking.addEventListener('click', async function () {
+          // Validasi jika user memilih opsi request desain sendiri tetapi belum upload foto
+          if (currentArt.type === 'custom' && !currentArt.hasCustomUpload) {
+            alert('Silakan unggah foto referensi desain kuku Anda terlebih dahulu sebelum melanjutkan reservasi.');
+            document.getElementById('designUploadBox').scrollIntoView({ behavior: 'smooth' });
+            return;
+          }
+
+          if (midtransConfigured) {
+            const clientName = document.getElementById('bk-name').value.trim();
+            const clientPhone = document.getElementById('bk-phone').value.trim();
+            if (!clientName || !clientPhone) {
+              alert('Mohon lengkapi Nama Lengkap dan Nomor HP / WhatsApp Anda terlebih dahulu.');
+              document.getElementById('bk-name').focus();
+              return;
+            }
+          }
+
+          const serviceSummary = `${currentMani.name} + ${currentArt.name}` + (currentRemove.price > 0 ? ` + ${currentRemove.name}` : '');
+          const totalAmount = sumSubtotal.textContent;
+          const dpAmount = sumDpNow.textContent;
+          const remainingAmount = sumRemainingBalance.textContent;
+          const dateStr = sumDateDisplay.textContent;
+          const timeStr = sumTimeDisplay.textContent;
+          const artist = sumArtistName.textContent;
+          const numericDp = dpAmount.replace(/[^0-9]/g, '');
+
+          document.getElementById('modalServiceSummary').textContent = serviceSummary;
+          document.getElementById('modalScheduleSummary').textContent = `Jadwal: ${dateStr} pada ${timeStr} (${currentGuests} Tamu)`;
+          document.getElementById('modalArtistSummary').textContent = `Nail Artist: ${artist}`;
+          document.getElementById('modalTotalSummary').textContent = totalAmount;
+          document.getElementById('modalDpSummary').textContent = dpAmount;
+          document.getElementById('modalRemainingSummary').textContent = remainingAmount;
+
+          const qrisAmtEl = document.getElementById('qrisAmountDisplay');
+          if (qrisAmtEl) qrisAmtEl.textContent = dpAmount;
+          const bankAmtEl = document.getElementById('bankAmountDisplay');
+          if (bankAmtEl) bankAmtEl.textContent = dpAmount;
+
+          const btnCopyAmt = document.getElementById('btnCopyAmount');
+          if (btnCopyAmt) {
+            btnCopyAmt.setAttribute('data-amount', numericDp);
+          }
+
+          if (!midtransConfigured) {
+            const qrisImg = document.getElementById('qrisImage');
+            if (qrisImg) {
+              qrisImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=${encodeURIComponent('QRIS-AMANAILS-DP-' + numericDp)}`;
+            }
+            if (typeof syncPaymentSubmitState === 'function') syncPaymentSubmitState();
+            modal.show();
+            return;
+          }
+
+          // Mode Midtrans Core API: tetap tampilkan modal persis desain asli, isi QRIS Midtrans otomatis
+          modal.show();
+          try {
+            if (activePaymentMethod === 'bca') {
+              await createOrSwitchMidtransCharge('bca');
+            } else if (activePaymentMethod === 'mandiri') {
+              await createOrSwitchMidtransCharge('mandiri');
+            } else {
+              await createOrSwitchMidtransCharge('qris');
+            }
+          } catch (err) {
+            alert(err.message || 'Gagal terhubung ke Midtrans.');
+          }
+        });
+
+        const previewModalEl = document.getElementById('previewModal');
+        if (previewModalEl) {
+          previewModalEl.addEventListener('hidden.bs.modal', function () {
+            stopMidtransStatusPolling();
+          });
+        }
+
+        // Tab Switching Pembayaran (QRIS vs Transfer Bank)
+        const tabQrisBtn = document.getElementById('tabQrisBtn');
+        const tabBankBtn = document.getElementById('tabBankBtn');
+        const panelQris = document.getElementById('panelQris');
+        const panelBank = document.getElementById('panelBank');
+
+        if (tabQrisBtn && tabBankBtn && panelQris && panelBank) {
+          tabQrisBtn.addEventListener('click', async function () {
+            activePaymentMethod = 'qris';
+            tabQrisBtn.classList.add('is-active');
+            tabBankBtn.classList.remove('is-active');
+            panelQris.style.display = 'block';
+            panelBank.style.display = 'none';
+            if (midtransConfigured && midtransPendingAppointment) {
+              try { await createOrSwitchMidtransCharge('qris'); } catch (e) { alert(e.message); }
+            }
+          });
+
+          tabBankBtn.addEventListener('click', async function () {
+            activePaymentMethod = midtransConfigured ? 'bca' : 'bank_transfer';
+            tabBankBtn.classList.add('is-active');
+            tabQrisBtn.classList.remove('is-active');
+            panelBank.style.display = 'block';
+            panelQris.style.display = 'none';
+            if (midtransConfigured && midtransPendingAppointment) {
+              try { await createOrSwitchMidtransCharge('bca'); } catch (e) { alert(e.message); }
+            }
+          });
+        }
+
+        // Upload Bukti Pembayaran DP
+        const receiptInput = document.getElementById('receiptFileInput');
+        const dropzonePrompt = document.getElementById('dropzonePrompt');
+        const receiptPreviewBox = document.getElementById('receiptPreviewBox');
+        const receiptPreviewImg = document.getElementById('receiptPreviewImg');
+        const receiptFileName = document.getElementById('receiptFileName');
+        const receiptRequiredHint = document.getElementById('receiptRequiredHint');
+        const btnSubmitPayment = document.getElementById('btnSubmitPayment');
+
+        function syncPaymentSubmitState() {
+          if (midtransConfigured) {
+            if (btnSubmitPayment) {
+              btnSubmitPayment.disabled = false;
+              btnSubmitPayment.style.opacity = '1';
+              btnSubmitPayment.style.cursor = 'pointer';
+            }
+            return;
+          }
+          const hasReceipt = Boolean(receiptInput && receiptInput.files && receiptInput.files.length > 0);
+          if (btnSubmitPayment) {
+            btnSubmitPayment.disabled = !hasReceipt;
+            btnSubmitPayment.style.opacity = hasReceipt ? '1' : '0.45';
+            btnSubmitPayment.style.cursor = hasReceipt ? 'pointer' : 'not-allowed';
+          }
+          if (receiptRequiredHint) {
+            receiptRequiredHint.style.display = hasReceipt ? 'none' : 'block';
+          }
+        }
+        syncPaymentSubmitState();
+
+        if (receiptInput) {
+          receiptInput.addEventListener('change', function () {
+            if (this.files && this.files[0]) {
+              const file = this.files[0];
+              const dropzoneEl = document.getElementById('dropzoneArea');
+              if (dropzoneEl) dropzoneEl.style.borderColor = '';
+              const reader = new FileReader();
+              reader.onload = function (e) {
+                receiptPreviewImg.src = e.target.result;
+                receiptFileName.textContent = file.name;
+                dropzonePrompt.style.display = 'none';
+                receiptPreviewBox.style.display = 'flex';
+              };
+              reader.readAsDataURL(file);
+            }
+            syncPaymentSubmitState();
+          });
+        }
+
+        window.removeReceiptFile = function () {
+          if (!receiptInput) return;
+          receiptInput.value = '';
+          receiptPreviewImg.src = '';
+          dropzonePrompt.style.display = 'block';
+          receiptPreviewBox.style.display = 'none';
+          syncPaymentSubmitState();
+        };
+
+        // Submit / Cek Pembayaran DP
+        btnSubmitPayment.addEventListener('click', async function () {
+          if (midtransConfigured) {
+            btnSubmitPayment.disabled = true;
+            btnSubmitPayment.textContent = 'Mengecek Status Pembayaran...';
+            await checkMidtransPaymentStatusNow(true);
+            btnSubmitPayment.disabled = false;
+            btnSubmitPayment.innerHTML = defaultSubmitBtnHtml;
+            return;
+          }
+
+          const clientName = document.getElementById('bk-name').value.trim();
+          const clientPhone = document.getElementById('bk-phone').value.trim();
+
+          if (!clientName || !clientPhone) {
+            alert('Mohon lengkapi Nama Lengkap dan Nomor HP / WhatsApp Anda.');
+            return;
+          }
+
+          const dropzoneArea = document.getElementById('dropzoneArea');
+          if (!receiptInput || !receiptInput.files || receiptInput.files.length === 0) {
+            if (dropzoneArea) {
+              dropzoneArea.style.borderColor = '#a82323';
+              dropzoneArea.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            alert('Mohon unggah foto struk / screenshot bukti pembayaran DP terlebih dahulu sebelum menyelesaikan reservasi.');
+            return;
+          }
+          if (dropzoneArea) dropzoneArea.style.borderColor = '';
+
+          const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+          const formData = buildBookingFormData(activePaymentMethod);
+          if (receiptInput && receiptInput.files && receiptInput.files[0]) {
             formData.append('dp_payment_proof', receiptInput.files[0]);
           }
 
@@ -1810,7 +2103,7 @@
             const result = await response.json();
             if (!response.ok) {
               alert(result.message || 'Gagal menyimpan reservasi. Periksa kembali data Anda.');
-              btnSubmitPayment.innerHTML = 'Kirim Bukti DP &amp; Selesaikan Reservasi &rarr;';
+              btnSubmitPayment.innerHTML = defaultSubmitBtnHtml;
               syncPaymentSubmitState();
               return;
             }
@@ -1819,7 +2112,7 @@
             location.href = "{{ url('/katalog') }}";
           } catch (error) {
             alert('Terjadi kesalahan koneksi saat menyimpan reservasi.');
-            btnSubmitPayment.innerHTML = 'Kirim Bukti DP &amp; Selesaikan Reservasi &rarr;';
+            btnSubmitPayment.innerHTML = defaultSubmitBtnHtml;
             syncPaymentSubmitState();
           }
         });

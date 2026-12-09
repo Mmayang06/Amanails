@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BuyerController;
+use App\Http\Controllers\MidtransController;
 use App\Http\Controllers\TerapisController;
 use Illuminate\Support\Facades\Route;
 
@@ -13,6 +14,9 @@ Route::get('/jadwal', [BuyerController::class, 'jadwal'])->name('jadwal');
 Route::get('/jadwal/availability', [BuyerController::class, 'availability'])->name('jadwal.availability');
 Route::get('/booking', [BuyerController::class, 'jadwal'])->name('booking');
 Route::post('/booking', [BuyerController::class, 'storeBooking'])->name('booking.store');
+Route::post('/midtrans/webhook', [MidtransController::class, 'webhook'])->name('midtrans.webhook');
+Route::post('/midtrans/charge/{appointment}', [MidtransController::class, 'charge'])->name('midtrans.charge');
+Route::get('/midtrans/status/{appointment}', [MidtransController::class, 'status'])->name('midtrans.status');
 Route::get('/bantuan', [BuyerController::class, 'bantuan'])->name('bantuan');
 Route::get('/profile', [BuyerController::class, 'profile'])->middleware('auth')->name('buyer.profile');
 Route::patch('/profile', [BuyerController::class, 'updateProfile'])->middleware('auth')->name('buyer.profile.update');
@@ -47,6 +51,7 @@ Route::get('/admin/dashboard', [AdminController::class, 'dashboard'])->name('adm
 Route::get('/admin/pembayaran', [AdminController::class, 'pembayaran'])->name('admin.pembayaran');
 Route::patch('/admin/pembayaran/{appointment}/approve', [AdminController::class, 'approvePembayaran'])->name('admin.pembayaran.approve');
 Route::patch('/admin/pembayaran/{appointment}/reject', [AdminController::class, 'rejectPembayaran'])->name('admin.pembayaran.reject');
+Route::post('/admin/pembayaran/{appointment}/sync-midtrans', [AdminController::class, 'syncMidtransPembayaran'])->name('admin.pembayaran.sync');
 Route::get('/admin/cuti', [AdminController::class, 'cuti'])->name('admin.cuti');
 Route::patch('/admin/cuti/{leaveRequest}/approve', [AdminController::class, 'approveCuti'])->name('admin.cuti.approve');
 Route::patch('/admin/cuti/{leaveRequest}/reject', [AdminController::class, 'rejectCuti'])->name('admin.cuti.reject');
